@@ -1,0 +1,56 @@
+[GR_GRAPH] {
+ background=#EEEEAA;
+    margin_top=0;
+    margin_bottom=0;
+    margin_left=0;
+    margin_right=0;
+    scale=300;
+}
+
+[WORDS] {
+
+ nom {forecolor=green;word="Paul#MASSON";subword="mys@blue#name";}
+ 
+ 
+ adresse { forecolor=purple; 
+  word="24#rue#Sainte#Geneviève";  
+  subword="my#street";
+ }
+
+ zip { 
+  forecolor=red; 
+  word="54600";  
+  subword="my#zip";
+ }
+
+ ville { 
+  forecolor=orange;  
+  word="Villers#les#Nancy";  
+  subword="my#city";
+ }
+}
+
+[GROUPS] {
+ pays { 
+  words=[zip ..ville];
+  background=#AEAEAE;
+  subword="In#France";
+ }
+}
+
+[EDGES] {
+ nom -> adresse { top; label="top top"; }
+ adresse -> ville { bottom; label="bottom"; }
+ adresse -> ville { bottom; label="bottom"; }
+ adresse -> ville { bottom; label="bottom"; }
+ adresse -> ville { bottom; label="bottom"; }
+ zip -> nom { bottom; label="peut être au dessus?";}
+ 
+ pays -> nom { label="zipouillou1"; }
+ pays -> nom { label="zipouillou2"; }
+ pays -> nom { label="zipouillou3"; }
+ zip -> pays  { label="zipouillou4";}
+ pays -> adresse  {label="zipouillou5"; }
+}
+
+

@@ -1,0 +1,3 @@
+#! /bin/sh
+
+rm -rf `ocamlc -where`/dep2pict*

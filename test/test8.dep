@@ -1,0 +1,24 @@
+[GR_GRAPH] {
+	hspace=3;
+	scale=300;
+}
+
+[WORDS] {
+	A { word="mot court"; subword="un subword long avec un mot court";}
+    B { word="un mot long avec un subword court"; subword="subword court"; }
+    C { word="C"; }
+    D { word="D"; }
+    E { word="E"; }
+}        
+
+[GROUPS] {
+        
+}
+
+[EDGES] {
+	A -> D { unoriented; }
+    D -> B { }
+    D -> E { }
+    E -> D { }
+}
+

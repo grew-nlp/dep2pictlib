@@ -1,0 +1,62 @@
+VERSION = 2.5.4
+
+
+INSTALL_DIR = @OCAMLLIB@
+DATA_DIR = @prefix@@datarootdir@/libdep2pict/
+DOC_DIR = @docdir@libdep2pict/
+
+BYTE_FLAGS = -g -dtypes
+OPT_FLAGS =
+
+XML_LIGHT_DIR = @XMLLIGHT_INCLUDE@
+XML_LIGHT_BYTE = $(XML_LIGHT_DIR) xml-light.cma
+XML_LIGHT_OPT = $(XML_LIGHT_DIR) xml-light.cmxa
+
+ANSITERMINAL_BYTE = ANSITerminal.cma
+ANSITERMINAL_OPT = ANSITerminal.cmxa
+
+LOG_BYTE = log.cma
+LOG_OPT = log.cmxa
+
+OCAMLLIB = @OCAMLLIB@
+OCAMLYACC = @OCAMLYACC@
+OCAMLLEX = @OCAMLLEX@
+OCAMLFIND = @OCAMLFIND@
+RSVG = @RSVG@
+RSVG_CONVERT = @RSVG_CONVERT@
+CAIROLIB = @CAIROLIB@
+
+DEBUG = @DEBUG@
+WARNING = @WARNING@
+MESSAGE = @MESSAGE@
+INFO = @INFO@
+
+infos:
+	@echo ""
+	@echo "version              -> " $(VERSION)
+	@echo ""
+	@echo "prefix               -> " @prefix@
+	@echo "exec install dir     -> " $(INSTALL_DIR)
+	@echo "data install dir     -> " $(DATA_DIR)
+	@echo "doc install dir      -> " $(DOC_DIR)
+	@echo ""
+	@echo "xml-light            -> " $(XML_LIGHT_OPT)
+	@echo "ansiterminal         -> " $(ANSITERMINAL_OPT)
+	@echo "log                  -> " $(LOG_OPT)
+	@echo ""
+	@echo "byte compil flags    -> " $(BYTE_FLAGS)
+	@echo "native compil flags  -> " $(OPT_FLAGS)
+	@echo ""
+	@echo "OCAMLLIB             -> " $(OCAMLLIB)
+	@echo "OCAMLYACC            -> " $(OCAMLYACC)
+	@echo "OCAMLLEX             -> " $(OCAMLLEX)
+	@echo "OCAMLFIND            -> " $(OCAMLFIND)
+	@echo "RSVG                 -> " $(RSVG)
+	@echo "RSVG_CONVERT         -> " $(RSVG_CONVERT)
+	@echo "CAIROLIB             -> " $(CAIROLIB)
+	@echo ""
+	@echo "DEBUG                -> " $(DEBUG)
+	@echo "WARNING              -> " $(WARNING)
+	@echo "MESSAGE              -> " $(MESSAGE)
+	@echo "INFO                 -> " $(INFO)
+	

@@ -1,0 +1,127 @@
+[GR_GRAPH] { 
+    background=#EEF2FF;
+    opacity=50;
+    word_size=10;
+    word_spacing=19;
+    margin_top=0;
+    margin_bottom=0;
+    margin_left=0;
+    margin_right=0;
+    fontname="Arial";
+    hspace=3;
+    vspace=13;
+    scale=300;
+}
+[WORDS] { 
+
+    dep2pict { 
+        word="Dep2pict"; 
+        italic; 
+    } 
+
+    is { word="is"; } 
+
+    a1 { 
+        word="a"; 
+        italic; 
+        bold; 
+    } 
+
+   funny { 
+        word="funny"; 
+        italic; 
+        bold;
+    } 
+
+    way { 
+        word="way"; 
+        italic; 
+        bold; 
+    } 
+
+    to { word="to"; } 
+
+    display { word="display"; } 
+
+    some { 
+        word="some"; 
+        forecolor=red;
+        bold;
+    } 
+
+    dependencies { 
+        word="dependencies"; 
+        forecolor=red;
+        bold;
+    } 
+
+    in { word="in"; } 
+
+    a2 { word="a"; } 
+
+    phrase { word="phrase"; } 
+
+    punct { 
+        word="!"; 
+        bold; 
+        italic;  
+    } 
+}
+
+[GROUPS] { 
+    G1 { words=[a1..way]; }
+    G2 { 
+        words=[some..dependencies]; 
+        bordercolor=red;
+        background=#FCFFA7;
+        subword="this is a title";
+    }
+}
+
+[EDGES] { 
+    G2 -> G1 {
+        label="This is a group edge";
+        style=dot;
+    }
+    dep2pict -> is {
+        label="A word edge";
+        style=dash;
+    }
+    G2 -> phrase {
+        label="This is a gr to word edge";
+    }
+    to -> display {
+        label="This is a green edge";
+        color=green;
+    }
+    is -> in {
+        label="This is a purple edge over the green edge";
+        color=purple;
+    }
+    dependencies -> dep2pict {
+        label="An edge from a word in a group to a stand alone word";
+    }
+    dependencies -> G2 { }
+    G2 -> some {
+        label="Internal edge";
+    }
+    dep2pict -> punct {
+        label="A very long edge with the attribute bottom";
+        bottom;
+    }
+    G1 -> dep2pict {
+        label="Just for fun!";
+        color=yellow;
+        style=dot;
+    }
+    G1 -> dep2pict {
+        label="Just for fun!";
+        color=green;
+        style=dot;
+    }
+    G1 -> dep2pict {
+        label="Just for fun!";
+        color=red;
+        style=dot;
+    }
+}

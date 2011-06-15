@@ -1,0 +1,45 @@
+[GR_GRAPH] {
+    background=#F9F9F9;
+    scale=150;
+    edge_label_size=8;;
+}
+ 
+[WORDS] {
+  w1 { word = "En"; subword = "1" }
+  w2 { word = "quelle"; subword = "2" }
+  w3 { word = "année"; subword = "3" }
+  w4 { word = "Desmond"; subword = "4" }
+  w5 { word = "Mpilo"; subword = "5" }
+  w6 { word = "Tutu"; subword = "6" }
+  w7 { word = "a"; subword = "7" }
+  w8 { word = "-t-il"; subword = "8" }
+  w9 { word = "reçu"; subword = "9" }
+  w10 { word = "le"; subword = "10" }
+  w11 { word = "prix"; subword = "11" }
+  w12 { word = "Nobel"; subword = "12" }
+  w13 { word = "de"; subword = "13" }
+  w14 { word = "la"; subword = "14" }
+  w15 { word = "paix"; subword = "15" }
+  w16 { word = "?"; subword = "16" }
+}
+ 
+[GROUPS]
+{
+ GP1 { words = [w1..w3]; subword = "GP1"; background=#ADDFFF; }
+ GN2 { words = [w4..w6]; subword = "GN2"; background=#EEAD90;}
+ NV3 { words = [w7..w8]; subword = "NV3"; background=#90EE90; }
+ NV4 { words = [w9..w9]; subword = "NV4"; background=#90EE90;}
+ GN5 { words = [w10..w11]; subword = "GN5";  background=#EEAD90;}
+ GN6 { words = [w12..w12]; subword = "GN6";  background=#EEAD90;}
+ GP7 { words = [w13..w15]; subword = "GP7"; background=#ADDFFF;}
+}
+ 
+[EDGES] { 
+ GN2 -> w7 {label = "SUJ_V"; }
+ w8 -> w7 {label = "SUJ_V"; }
+ w7 -> w9 {label = "AUX_V"; }
+ GN5 -> NV4 { label = "COD_V"; }
+ GP1 -> NV4 { label = "CPL_V"; }
+ GP7 -> w11 { label = "MOD_N"; }
+ GN6 -> GN5 { label = "MOD_N"; }
+}

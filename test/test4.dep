@@ -1,0 +1,140 @@
+[GRAPH] {
+	background=#EEEEEE;
+	vspace=15;
+	hspace=5;
+	margin_left=10;
+	margin_right=10;
+	margin_top=10;
+	margin_bottom=0;
+	subword_size=7;
+    scale=300;
+}
+
+[WORDS] {
+	"La" { 
+		fontsize=24;
+		subword=det;
+	}
+	"France" { subword=NP; }
+	"profite" { subword=verb; }
+	"aussi" { }
+	"de" { }
+	"cette" { }
+	"tendance" { subword=NP; }
+	"générale" { }
+	"." { }
+}
+
+[GROUPS] { 
+	"group" { 
+		words= [ 0 @ 1 @ ] ; 
+	}
+	
+	"group2" { 
+		words= [ 4 @ 5 @ 6 @ ] ;
+	}
+	"group3" {
+		words= [ 7 @ ];
+		bordercolor=red;
+	}
+	"group4" {
+		words= [ 8 @ ];
+		bordercolor=green;
+	}
+}
+
+[WORDS_EDGES] {
+	0 -> 1 { 
+		label=simple;
+		fromform=ball;
+	}
+	0 -> 2 {
+		label=not_oriented;
+		fromform=ball;
+	}
+	2 -> 3 {
+		label=all_red; 
+		color=red; 
+		forecolor=red;
+		fromform=ball;
+	}
+	2 -> 4 {
+		label=red_label; 
+		color=black; 
+		forecolor=red;
+		fromform=ball;
+	}
+	2 -> 1 {
+		label=red_label; 
+		color=black; 
+		forecolor=red;
+		fromform=ball;
+	}
+	2 -> 1 {
+		label=red_label; 
+		color=black; 
+		forecolor=red;
+		fromform=ball;
+	}
+	1 -> 0 {
+		label=red_label; 
+		color=black; 
+		forecolor=red;
+		fromform=ball;
+	}
+	2 -> 5 {
+		label=red_edge; 
+		color=red; 
+		fromform=ball;
+		}
+	5 -> 6 {
+		label=dot_edge; 
+		color=green; 
+		style=dot;
+		fromform=ball;
+	}
+	5 -> 7 {
+		label=dashed_edge; 
+		color=violet; 
+		style=dashed;
+		fromform=ball;
+	}
+	7 -> 5 {
+		label=solid_edge;
+		color=brown;
+		fromform=ball;
+	}
+	0 -> 7 { 
+		label=big_edge_{color:green,forecolor:gray,style:dot,oriented:false}; 
+		color=green; 
+		forecolor=gray; 
+		style=dot; 
+		fromform=ball;
+		label_align=0;
+	}
+	3 -> 2 {
+		label=MOD-V; 
+	}
+	4 -> 6 { }
+}
+
+
+[GROUPS_EDGES] {
+	10 -> 2 {
+		label=CPL-V; 
+	}
+	7 -> 10 {
+		label=MOD-N;
+	}
+	9 -> 2 {
+		label=SUJ-V;
+	}
+	9 -> 2 {
+		label=SUJ-V;
+	}
+	9 -> 3 {
+		label=SUJ-V;
+	}
+
+}
+
