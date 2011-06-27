@@ -31,8 +31,8 @@ module Dep2pict =
 				| Word word ->
 					let max_width = ref 0. in
 					let splitted = Str.split (Str.regexp "#") word.text in
-					let splitted2 = Str.split (Str.regexp "#") word.subword in
-					let splitted2 = List.map (fun s -> List.nth (Str.split (Str.regexp ":C:") s) 0) splitted2 in
+					let splitted2 = Str.split (Str.regexp "#") word.original_subword in
+					let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
 					List.iter ( fun s ->
 						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
 						max_width := Dep2pict_utils.max !max_width w;
@@ -83,7 +83,8 @@ module Dep2pict =
 					
 					if (word.subword <> "") then (
 						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-						let splitted = Str.split (Str.regexp "#") word.subword in
+(*						Printf.printf "%s\n%!" word.original_subword;*)
+						let splitted = Str.split (Str.regexp "#") word.original_subword in
 						let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
 						max_height := Dep2pict_utils.max !max_height (top +. hght +. d);
 					)
@@ -189,7 +190,7 @@ module Dep2pict =
 								let splitted = Str.split (Str.regexp "#") word.text in
 								if (word.subword <> "") then ( 
 									let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-									let splitted2 = Str.split (Str.regexp "#") word.subword in
+									let splitted2 = Str.split (Str.regexp "#") word.original_subword in
 									top := Dep2pict_utils.max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
 									max_height := Dep2pict_utils.max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
 								) else ( 

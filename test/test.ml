@@ -15,13 +15,13 @@ let _ =
 			List.iter (fun (line,msg) -> Printf.eprintf "line : %d : %s<br/>%!" line msg) msgs;
 		end;
 	in
-	compute 9;
+(*	compute 9;*)
 	compute 1;
-	compute 5;
-	compute 6;
-	compute 7;
-	compute 2;
-	compute 3;
+(*	compute 5;*)
+(*	compute 6;*)
+(*	compute 7;*)
+(*	compute 2;*)
+(*	compute 3;*)
 (*	compute 4;*)
 	
 

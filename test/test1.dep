@@ -1,25 +1,13 @@
-[GRAPH] { subword_size=7; word_size=10; edge_label_size=6; hspace=4; scale=200; fontname="Arial"; opacity=0; }
+[GR_GRAPH] { 
+        edge_label_size=9;
+        vspace=14;
+        subword_size=8;         
+}
 [WORDS] {
-  node_0_1 { word="les"; subword="det";  }
-  node_1_0 { word="manifestants"; subword="n";  }
-  node_2_0 { word="se"; subword="pro";  }
-  node_2_5 { word="donnent"; subword="v";  }
-  node_2_1 { word="€"; subword="pp";  }
-  node_4_1 { word="des"; subword="det";  }
-  node_6_0 { word="fleurs"; subword="n";  }
+        difficile { word="difficile"; subword="cat=adj:C:red#lemma=difficile:C:blue#test=test:C:orange"; }
+}
+[GROUPS] {
+   ADJ { words = [difficile..difficile]; subword = "ADJ"; background=#FFCCCC; }
 }
 [EDGES] {
-  node_1_0 -> node_0_1 { label="det"; color=black; style=solid; }
-  node_2_0 -> node_1_0 { label="ANT_2"; color=red; style=solid; }
-  
-node_2_1 -> node_2_0 { label="ANT_1"; color=red; style=solid; }
-node_2_5 -> node_1_0 { label="subj"; color=black; style=solid; }
-
-
-  node_2_5 -> node_2_1 { label="iobj"; color=red; style=solid; }
-  node_2_5 -> node_6_0 { label="obj"; color=red; style=solid; }
-  node_6_0 -> node_4_1 { label="det"; color=red; style=solid; }
-  node_1_0 -> node_2_1 { style=dot; color=blue; unoriented; bottom; }
-  node_1_0 -> node_2_0 { style=dot; color=blue; unoriented; bottom; }
 }
-
