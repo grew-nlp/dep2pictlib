@@ -53,10 +53,10 @@ module Dep2pict_Xml_Parser = struct
 			 	current_attribute := att;
 	 			Xml.attrib xml att 
 			in
-			let get_int_attribute xml att =
-			 	current_attribute := att;
-	 			int_of_string (Xml.attrib xml att)
-			in
+(*			let get_int_attribute xml att =*)
+(*			 	current_attribute := att;*)
+(*	 			int_of_string (Xml.attrib xml att)*)
+(*			in*)
 			let try_get_str_attribute xml att default =
 			 	current_attribute := att;
 	 			try Xml.attrib xml att with _ -> default
@@ -264,7 +264,7 @@ module Dep2pict_Xml_Parser = struct
 		 	!graph
 		with 
 			| Xml.Error (error_msg,error_pos) -> 
-				let (rangeA,rangeB) = Xml.range error_pos in 
+(*				let (rangeA,rangeB) = Xml.range error_pos in *)
 				raise (Xml_error ("Can't parse the xml string : "^(Xml.error (error_msg,error_pos))))
 			| Xml.No_attribute msg -> raise (Xml_error ("Can't find required attribute '"^msg^"' in node '"^(current_node_to_string ())^"'"))
 			| Dtd.Parse_error error_msg -> raise (Xml_error ("Error in parsing the dtd : "^(Dtd.parse_error error_msg)))

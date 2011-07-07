@@ -57,8 +57,9 @@ open Dep2pict_global
 %token SCALE
 %token LEFT
 %token RIGHT
+%token LEFT2
+%token RIGHT2
 %token <string> INT
-%token <string> FLOAT
 %token <string> QUOTED_STRING
 
 %start <Dep2pict_types.graph> main
@@ -86,21 +87,51 @@ graph:
 
 graph_properties:
 	| BACKGROUND EQUAL v = VALUE												{ !Dep2pict_global.graph.background <- v}
+	| BACKGROUND EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.background <- v}
+	
 	| VSPACE EQUAL v = INT 														{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
+	| VSPACE EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
+	
 	| HSPACE EQUAL v = INT 														{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
+	| HSPACE EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
+	
 	| OPACITY EQUAL v = INT														{ !Dep2pict_global.graph.opacity <- (Dep2pict_utils.foi (Dep2pict_utils.ios v))/.100.}
+	| OPACITY EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.opacity <- (Dep2pict_utils.foi (Dep2pict_utils.ios v))/.100.}
+	
 	| WORD_SPACING EQUAL v = INT												{ !Dep2pict_global.graph.word_spacing <- (Dep2pict_utils.fos v)}
+	| WORD_SPACING EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.word_spacing <- (Dep2pict_utils.fos v)}
+	
 	| MARGIN_TOP EQUAL v = INT													{ !Dep2pict_global.graph.margin_top <- (Dep2pict_utils.fos v)}
+	| MARGIN_TOP EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.margin_top <- (Dep2pict_utils.fos v)}
+	
 	| MARGIN_BOTTOM EQUAL v = INT												{ !Dep2pict_global.graph.margin_bottom <- (Dep2pict_utils.fos v)}
+	| MARGIN_BOTTOM EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.margin_bottom <- (Dep2pict_utils.fos v)}
+	
 	| MARGIN_LEFT EQUAL v = INT													{ !Dep2pict_global.graph.margin_left <- (Dep2pict_utils.fos v)}
+	| MARGIN_LEFT EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.margin_left <- (Dep2pict_utils.fos v)}
+	
 	| MARGIN_RIGHT EQUAL v = INT												{ !Dep2pict_global.graph.margin_right <- (Dep2pict_utils.fos v)}
+	| MARGIN_RIGHT EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.margin_right <- (Dep2pict_utils.fos v)}
+	
 	| SUBWORD_SIZE EQUAL v = INT												{ !Dep2pict_global.graph.subword_size <- (Dep2pict_utils.ios v)}
+	| SUBWORD_SIZE EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.subword_size <- (Dep2pict_utils.ios v)}
+	
 	| SUBGROUP_SIZE EQUAL v = INT												{ !Dep2pict_global.graph.subgroup_size <- (Dep2pict_utils.ios v)}
+	| SUBGROUP_SIZE EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.subgroup_size <- (Dep2pict_utils.ios v)}
+	
 	| SUPGROUP_SIZE EQUAL v = INT												{ !Dep2pict_global.graph.supgroup_size <- (Dep2pict_utils.ios v)}
+	| SUPGROUP_SIZE EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.supgroup_size <- (Dep2pict_utils.ios v)}
+	
 	| EDGELABEL_SIZE EQUAL v = INT												{ !Dep2pict_global.graph.edge_label_size <- (Dep2pict_utils.ios v)}
+	| EDGELABEL_SIZE EQUAL s = QUOTED_STRING									{ !Dep2pict_global.graph.edge_label_size <- (Dep2pict_utils.ios s)}
+	
 	| FONTNAME EQUAL s = QUOTED_STRING											{ !Dep2pict_global.graph.fontname <- s }
+	
 	| WORD_SIZE EQUAL v = INT													{ !Dep2pict_global.graph.word_size <- Dep2pict_utils.ios v }
+	| WORD_SIZE EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.word_size <- Dep2pict_utils.ios v }
+	
 	| SCALE EQUAL v = INT														{ !Dep2pict_global.graph.scale <- (Dep2pict_utils.ios v)}
+	| SCALE EQUAL v = QUOTED_STRING												{ !Dep2pict_global.graph.scale <- (Dep2pict_utils.ios v)}
 
 
 /*============================================================================*/
@@ -179,7 +210,11 @@ group_properties:
 			)
 		}
 	| BORDER_COLOR EQUAL v = VALUE 												{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }
+	| BORDER_COLOR EQUAL v = QUOTED_STRING										{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }	
+	
 	| BACKGROUND EQUAL v = VALUE 												{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
+	| BACKGROUND EQUAL v = QUOTED_STRING										{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
+	
 	| SUBWORD EQUAL s = QUOTED_STRING			 								{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsubword <- s }
 	| SUPWORD EQUAL s = QUOTED_STRING			 								{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsupword <- s }
 
@@ -237,8 +272,13 @@ word_properties:
 		let tmp = Str.global_replace (Str.regexp (":C:.*#?")) "#" s in
 		!Dep2pict_global.word.subword <- tmp;
 		}
+		
 	| FORECOLOR EQUAL v = VALUE													{ !Dep2pict_global.word.forecolor <- v}
+	| FORECOLOR EQUAL v = QUOTED_STRING											{ !Dep2pict_global.word.forecolor <- v}
+	
 	| SUBCOLOR EQUAL v = VALUE 													{ !Dep2pict_global.word.subcolor <- v}
+	| SUBCOLOR EQUAL v = QUOTED_STRING											{ !Dep2pict_global.word.subcolor <- v}
+	
 	| ITALIC																	{ !Dep2pict_global.word.italic <- true}
 	| BOLD																		{ !Dep2pict_global.word.bold <- true}
 
@@ -370,15 +410,31 @@ edge:
 
 edge_properties:
 	| ALIGN EQUAL LEFT						 									{ !Dep2pict_global.tr.tr_align <- 2  }
+	| ALIGN EQUAL LEFT2						 									{ !Dep2pict_global.tr.tr_align <- 2  }
+	
 	| ALIGN EQUAL RIGHT						 									{ !Dep2pict_global.tr.tr_align <- 1  }
+	| ALIGN EQUAL RIGHT2					 									{ !Dep2pict_global.tr.tr_align <- 1  }
+	
 	| LABEL EQUAL s = QUOTED_STRING												{ !Dep2pict_global.tr.tr_label <- s }
+	
 	| FORECOLOR EQUAL v = VALUE 												{ !Dep2pict_global.tr.tr_forecolor <- v }
+	| FORECOLOR EQUAL v = QUOTED_STRING											{ !Dep2pict_global.tr.tr_forecolor <- v }
+	
 	| COLOR EQUAL v = VALUE 													{ !Dep2pict_global.tr.tr_color <- v }
+	| COLOR EQUAL v = QUOTED_STRING												{ !Dep2pict_global.tr.tr_color <- v }
+	
 	| STYLE EQUAL v = VALUE 													{ !Dep2pict_global.tr.tr_style <- v }
+	| STYLE EQUAL v = QUOTED_STRING												{ !Dep2pict_global.tr.tr_style <- v }
+	
 	| TOP 																		{ !Dep2pict_global.tr.tr_top <- true }
 	| BOTTOM																	{ !Dep2pict_global.tr.tr_top <- false || !Dep2pict_global.graph.gr_graph }
+	
 	| LABEL_OFFSET_POS EQUAL v = INT 											{ !Dep2pict_global.tr.tr_label_offset_pos <- Dep2pict_utils.fos v }
+	| LABEL_OFFSET_POS EQUAL v = QUOTED_STRING									{ !Dep2pict_global.tr.tr_label_offset_pos <- Dep2pict_utils.fos v }
+	
 	| LABEL_OFFSET_NEG EQUAL v = INT 											{ !Dep2pict_global.tr.tr_label_offset_neg <- Dep2pict_utils.fos v }
+	| LABEL_OFFSET_NEG EQUAL v = QUOTED_STRING									{ !Dep2pict_global.tr.tr_label_offset_neg <- Dep2pict_utils.fos v }
+	
 	| UNORIENTED																{ !Dep2pict_global.tr.tr_oriented <- false; }
 ;
 

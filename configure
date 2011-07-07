@@ -560,13 +560,17 @@ ac_subst_vars='LTLIBOBJS
 LIBOBJS
 SET_MAKE
 CAIROLIB
-XMLLIGHT_INCLUDE
 OCAMLLIB
 MENHIR
 INFO
 MESSAGE
 WARNING
 DEBUG
+LOG_INCLUDE
+CAIRO_INCLUDE
+ANSITERMINAL_INCLUDE
+XMLLIGHT_INCLUDE
+ZEN_INCLUDE
 OCAMLFIND
 RSVG_CONVERT
 RSVG
@@ -1966,36 +1970,652 @@ fi
 $as_echo "$as_me: WARNING: Cannot find ocamlfind" >&2;}
 	fi
 
-	# Look for xml-light
-	{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for Xml-light" >&5
-$as_echo_n "checking for Xml-light... " >&6; }
-	if test -f c_check_xml-light.ml ; then
-		if test -w c_check_xml-light.ml ; then
-			rm c_check_xml-light.ml >& /dev/null
+	################################################################################
+# AC_LIB_CHECKING
+# permet le test de la présence d'une librairie Ocaml dans le repertoire
+# standard d'installation des librairies (ocamlc -where), dans un repertoire
+# dédié (+...), ou installée avec ocamlfind
+# @param $1 : le nom a afficher de la librairie
+# @param $2 : le repertoire standard de la librairie (par ex : zen pour -I +zen)
+# @param $3 : le nom du fichier contenant la librairie
+# @param $4 : le nom de la librairie pour ocamlfind
+# @param $5 : le module a tester pour vérifier la présence de la librairie
+# @param $6 : les options de "compilation" pour la verification de la présence de la lib
+# @param $7 : true si la librairie est obligatoire, false si elle est optionnelle
+
+################################################################################
+
+
+	MACRO="A"
+	MACRO=$MACRO"C_LIB_CHECKING"
+
+
+	NAME=Zen
+	STD_FOLDER=zen
+	OFIND_NAME=zen
+	LIB_FILE=zen
+	MOD=Word
+	OPTIONS="dynlink.cma -I +camlp4 camlp4lib.cma"
+	NO_OPTIONAL=true
+
+	# test au cas ou un argument obligatoire est manquant
+	if test "$NAME" = "" || test "$STD_FOLDER" = "" || test "$OFIND_NAME" = "" || test "$LIB_FILE" = ""  || test "$MOD" = "" ; then
+		echo ""
+		echo "Can't check a library"
+		echo "Missing argument in $MACRO($NAME,$STD_FOLDER,$OFIND_NAME,$LIB_FILE,$MOD,$OPTIONS,$NO_OPTIONAL)"
+		echo ""
+		exit 1
+	fi
+
+	# affichage du nom de la librairie a checker (avec details sur l'optionalité)
+	if test "$NO_OPTIONAL" = true; then
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for requested library : $NAME" >&5
+$as_echo_n "checking for requested library : $NAME... " >&6; }
+	else
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for optional library  : $NAME" >&5
+$as_echo_n "checking for optional library  : $NAME... " >&6; }
+	fi
+
+	# si le fichier ml de test existe
+	if test -f c_check_$STD_FOLDER.ml ; then
+		# si on peut le supprimer
+		if test -w c_check_$STD_FOLDER.ml ; then
+			# on le supprimer
+			rm c_check_$STD_FOLDER.ml >& /dev/null
+		# sinon on arrete et on balance un message d'erreur (ie on a pas les droits sur le fichier
 		else
-			as_fn_error $? "Cannot remove c_check_xml-light.ml. Please change its right with chmod 666 c_check_xml-light.ml" "$LINENO" 5
+			{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "Cannot remove c_check_zen.ml. Please change its right with chmod 666 c_check_zen.ml
+See \`config.log' for more details" "$LINENO" 5 ; }
 		fi
 	fi
-	echo "open Xml;;" > c_check_xml-light.ml
-	if ($OCAML -I +xml-light xml-light.cma c_check_xml-light.ml >& /dev/null) ; then
-	   	XMLLIGHT_INCLUDE=+xml-light
-		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: xml-light" >&5
-$as_echo "xml-light" >&6; }
+
+	# on prepare le fichier ml de test
+	echo "open $MOD;;" > c_check_$STD_FOLDER.ml
+
+	# si on arrive à l'executer avec la librairie dans le rep de lib de caml
+	if (ocamlc -c $OPTIONS c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# pas besoin d'include
+		LIB_INCLUDE=""
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in ocaml lib directory" >&5
+$as_echo "Found in ocaml lib directory" >&6; }
+
+	# sinon on essaie avec un repertoire dedié à la lib (-I +xxx yyy.cma)
+	elif (ocamlc -c $OPTIONS -I +$STD_FOLDER $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# si ca marche, on s'arrete et on precise le include
+		LIB_INCLUDE="-I +$STD_FOLDER"
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in $STD_FOLDER directory => $LIB_INCLUDE" >&5
+$as_echo "Found in $STD_FOLDER directory => $LIB_INCLUDE" >&6; }
+
+	# sinon, on essaie avec ocamlfind
 	else
 
-		if test "$OCAMLFIND" = no ; then
-			as_fn_error $? "The xml-light library is missing." "$LINENO" 5
+		# si on n'a pas ocamlfind , on s'arrete (dans le cas d'une lib oblig.) ou
+		# on lance un warning (dans le cas d'une lib optionelle)
+		if test "ocamlfind" = no ; then
+			if test "$NO_OPTIONAL" = "true"; then
+	  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+	  			LIB_INCLUDE="no"
+	  		else
+	  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+	  			LIB_INCLUDE="no"
+	  		fi
+
+	  	# sinon, ocamlfind est présent
 		else
-			if ocamlfind query xml-light > /dev/null 2>&1 ; then
-			           	XMLLIGHT_INCLUDE=`ocamlfind query xml-light`
-				{ $as_echo "$as_me:${as_lineno-$LINENO}: result: ocamlfind" >&5
-$as_echo "ocamlfind" >&6; }
+			# on regarde déjà si la lib est installée avec ocamlfind
+			if ocamlfind query $OFIND_NAME > /dev/null 2>&1 ; then
+				# si c'est le cas, on recupere le repertoire d'installation et le include correspondant
+			    LIB_INCLUDE=`ocamlfind query $OFIND_NAME`
+			    LIB_INCLUDE="-I $LIB_INCLUDE"
+
+			    # on teste maintenant si on peut exectuer le fichier ml de test
+			    if (ocamlc -c $OPTIONS $LIB_INCLUDE $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+			    	# on y arrive, on dit qu'on a trouvé la lib avec ocamlfind
+					{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found with ocamlfind => $LIB_INCLUDE" >&5
+$as_echo "Found with ocamlfind => $LIB_INCLUDE" >&6; }
+				# si on y arrive pas
+			    else
+			    	# suivant l'optionalité de la lib: un warning ou une erreur
+			    	if test "$NO_OPTIONAL" = "true"; then
+			  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+			  			LIB_INCLUDE="no"
+			  		else
+			  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+			  			LIB_INCLUDE="no"
+			  		fi
+				fi
+
+			# si la lib n'est pas installée avec ocamlfind
 			else
-		  			as_fn_error $? "The xml-light ocamlfind library is missing." "$LINENO" 5
+		    	# suivant l'optionalité de la lib: un warning ou une erreur
+				if test "$NO_OPTIONAL" = "true"; then
+		  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+		  			LIB_INCLUDE="no"
+		  		else
+		  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+		  			LIB_INCLUDE="no"
+		  		fi
 			fi
 		fi
 	fi
-	rm c_check_xml-light.ml >& /dev/null
+
+	# suppression du fichier ml de test
+	rm c_check_$STD_FOLDER.ml >& /dev/null
+	rm c_check_$STD_FOLDER.cmo >& /dev/null
+	rm c_check_$STD_FOLDER.cmi >& /dev/null
+
+	ZEN_INCLUDE=$LIB_INCLUDE
+
+
+	MACRO="A"
+	MACRO=$MACRO"C_LIB_CHECKING"
+
+
+	NAME=Xml-light
+	STD_FOLDER=xml-light
+	OFIND_NAME=xml-light
+	LIB_FILE=xml-light
+	MOD=XmlParser
+	OPTIONS=""
+	NO_OPTIONAL=true
+
+	# test au cas ou un argument obligatoire est manquant
+	if test "$NAME" = "" || test "$STD_FOLDER" = "" || test "$OFIND_NAME" = "" || test "$LIB_FILE" = ""  || test "$MOD" = "" ; then
+		echo ""
+		echo "Can't check a library"
+		echo "Missing argument in $MACRO($NAME,$STD_FOLDER,$OFIND_NAME,$LIB_FILE,$MOD,$OPTIONS,$NO_OPTIONAL)"
+		echo ""
+		exit 1
+	fi
+
+	# affichage du nom de la librairie a checker (avec details sur l'optionalité)
+	if test "$NO_OPTIONAL" = true; then
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for requested library : $NAME" >&5
+$as_echo_n "checking for requested library : $NAME... " >&6; }
+	else
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for optional library  : $NAME" >&5
+$as_echo_n "checking for optional library  : $NAME... " >&6; }
+	fi
+
+	# si le fichier ml de test existe
+	if test -f c_check_$STD_FOLDER.ml ; then
+		# si on peut le supprimer
+		if test -w c_check_$STD_FOLDER.ml ; then
+			# on le supprimer
+			rm c_check_$STD_FOLDER.ml >& /dev/null
+		# sinon on arrete et on balance un message d'erreur (ie on a pas les droits sur le fichier
+		else
+			{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "Cannot remove c_check_xml-light.ml. Please change its right with chmod 666 c_check_xml-light.ml
+See \`config.log' for more details" "$LINENO" 5 ; }
+		fi
+	fi
+
+	# on prepare le fichier ml de test
+	echo "open $MOD;;" > c_check_$STD_FOLDER.ml
+
+	# si on arrive à l'executer avec la librairie dans le rep de lib de caml
+	if (ocamlc -c $OPTIONS c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# pas besoin d'include
+		LIB_INCLUDE=""
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in ocaml lib directory" >&5
+$as_echo "Found in ocaml lib directory" >&6; }
+
+	# sinon on essaie avec un repertoire dedié à la lib (-I +xxx yyy.cma)
+	elif (ocamlc -c $OPTIONS -I +$STD_FOLDER $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# si ca marche, on s'arrete et on precise le include
+		LIB_INCLUDE="-I +$STD_FOLDER"
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in $STD_FOLDER directory => $LIB_INCLUDE" >&5
+$as_echo "Found in $STD_FOLDER directory => $LIB_INCLUDE" >&6; }
+
+	# sinon, on essaie avec ocamlfind
+	else
+
+		# si on n'a pas ocamlfind , on s'arrete (dans le cas d'une lib oblig.) ou
+		# on lance un warning (dans le cas d'une lib optionelle)
+		if test "ocamlfind" = no ; then
+			if test "$NO_OPTIONAL" = "true"; then
+	  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+	  			LIB_INCLUDE="no"
+	  		else
+	  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+	  			LIB_INCLUDE="no"
+	  		fi
+
+	  	# sinon, ocamlfind est présent
+		else
+			# on regarde déjà si la lib est installée avec ocamlfind
+			if ocamlfind query $OFIND_NAME > /dev/null 2>&1 ; then
+				# si c'est le cas, on recupere le repertoire d'installation et le include correspondant
+			    LIB_INCLUDE=`ocamlfind query $OFIND_NAME`
+			    LIB_INCLUDE="-I $LIB_INCLUDE"
+
+			    # on teste maintenant si on peut exectuer le fichier ml de test
+			    if (ocamlc -c $OPTIONS $LIB_INCLUDE $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+			    	# on y arrive, on dit qu'on a trouvé la lib avec ocamlfind
+					{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found with ocamlfind => $LIB_INCLUDE" >&5
+$as_echo "Found with ocamlfind => $LIB_INCLUDE" >&6; }
+				# si on y arrive pas
+			    else
+			    	# suivant l'optionalité de la lib: un warning ou une erreur
+			    	if test "$NO_OPTIONAL" = "true"; then
+			  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+			  			LIB_INCLUDE="no"
+			  		else
+			  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+			  			LIB_INCLUDE="no"
+			  		fi
+				fi
+
+			# si la lib n'est pas installée avec ocamlfind
+			else
+		    	# suivant l'optionalité de la lib: un warning ou une erreur
+				if test "$NO_OPTIONAL" = "true"; then
+		  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+		  			LIB_INCLUDE="no"
+		  		else
+		  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+		  			LIB_INCLUDE="no"
+		  		fi
+			fi
+		fi
+	fi
+
+	# suppression du fichier ml de test
+	rm c_check_$STD_FOLDER.ml >& /dev/null
+	rm c_check_$STD_FOLDER.cmo >& /dev/null
+	rm c_check_$STD_FOLDER.cmi >& /dev/null
+
+	XMLLIGHT_INCLUDE=$LIB_INCLUDE
+
+
+	MACRO="A"
+	MACRO=$MACRO"C_LIB_CHECKING"
+
+
+	NAME=ANSITerminal
+	STD_FOLDER=ANSITerminal
+	OFIND_NAME=ANSITerminal
+	LIB_FILE=ANSITerminal
+	MOD=ANSITerminal
+	OPTIONS=""
+	NO_OPTIONAL=true
+
+	# test au cas ou un argument obligatoire est manquant
+	if test "$NAME" = "" || test "$STD_FOLDER" = "" || test "$OFIND_NAME" = "" || test "$LIB_FILE" = ""  || test "$MOD" = "" ; then
+		echo ""
+		echo "Can't check a library"
+		echo "Missing argument in $MACRO($NAME,$STD_FOLDER,$OFIND_NAME,$LIB_FILE,$MOD,$OPTIONS,$NO_OPTIONAL)"
+		echo ""
+		exit 1
+	fi
+
+	# affichage du nom de la librairie a checker (avec details sur l'optionalité)
+	if test "$NO_OPTIONAL" = true; then
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for requested library : $NAME" >&5
+$as_echo_n "checking for requested library : $NAME... " >&6; }
+	else
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for optional library  : $NAME" >&5
+$as_echo_n "checking for optional library  : $NAME... " >&6; }
+	fi
+
+	# si le fichier ml de test existe
+	if test -f c_check_$STD_FOLDER.ml ; then
+		# si on peut le supprimer
+		if test -w c_check_$STD_FOLDER.ml ; then
+			# on le supprimer
+			rm c_check_$STD_FOLDER.ml >& /dev/null
+		# sinon on arrete et on balance un message d'erreur (ie on a pas les droits sur le fichier
+		else
+			{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "Cannot remove c_check_ANSITerminal.ml. Please change its right with chmod 666 c_check_ANSITerminal.ml
+See \`config.log' for more details" "$LINENO" 5 ; }
+		fi
+	fi
+
+	# on prepare le fichier ml de test
+	echo "open $MOD;;" > c_check_$STD_FOLDER.ml
+
+	# si on arrive à l'executer avec la librairie dans le rep de lib de caml
+	if (ocamlc -c $OPTIONS c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# pas besoin d'include
+		LIB_INCLUDE=""
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in ocaml lib directory" >&5
+$as_echo "Found in ocaml lib directory" >&6; }
+
+	# sinon on essaie avec un repertoire dedié à la lib (-I +xxx yyy.cma)
+	elif (ocamlc -c $OPTIONS -I +$STD_FOLDER $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# si ca marche, on s'arrete et on precise le include
+		LIB_INCLUDE="-I +$STD_FOLDER"
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in $STD_FOLDER directory => $LIB_INCLUDE" >&5
+$as_echo "Found in $STD_FOLDER directory => $LIB_INCLUDE" >&6; }
+
+	# sinon, on essaie avec ocamlfind
+	else
+
+		# si on n'a pas ocamlfind , on s'arrete (dans le cas d'une lib oblig.) ou
+		# on lance un warning (dans le cas d'une lib optionelle)
+		if test "ocamlfind" = no ; then
+			if test "$NO_OPTIONAL" = "true"; then
+	  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+	  			LIB_INCLUDE="no"
+	  		else
+	  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+	  			LIB_INCLUDE="no"
+	  		fi
+
+	  	# sinon, ocamlfind est présent
+		else
+			# on regarde déjà si la lib est installée avec ocamlfind
+			if ocamlfind query $OFIND_NAME > /dev/null 2>&1 ; then
+				# si c'est le cas, on recupere le repertoire d'installation et le include correspondant
+			    LIB_INCLUDE=`ocamlfind query $OFIND_NAME`
+			    LIB_INCLUDE="-I $LIB_INCLUDE"
+
+			    # on teste maintenant si on peut exectuer le fichier ml de test
+			    if (ocamlc -c $OPTIONS $LIB_INCLUDE $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+			    	# on y arrive, on dit qu'on a trouvé la lib avec ocamlfind
+					{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found with ocamlfind => $LIB_INCLUDE" >&5
+$as_echo "Found with ocamlfind => $LIB_INCLUDE" >&6; }
+				# si on y arrive pas
+			    else
+			    	# suivant l'optionalité de la lib: un warning ou une erreur
+			    	if test "$NO_OPTIONAL" = "true"; then
+			  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+			  			LIB_INCLUDE="no"
+			  		else
+			  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+			  			LIB_INCLUDE="no"
+			  		fi
+				fi
+
+			# si la lib n'est pas installée avec ocamlfind
+			else
+		    	# suivant l'optionalité de la lib: un warning ou une erreur
+				if test "$NO_OPTIONAL" = "true"; then
+		  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+		  			LIB_INCLUDE="no"
+		  		else
+		  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+		  			LIB_INCLUDE="no"
+		  		fi
+			fi
+		fi
+	fi
+
+	# suppression du fichier ml de test
+	rm c_check_$STD_FOLDER.ml >& /dev/null
+	rm c_check_$STD_FOLDER.cmo >& /dev/null
+	rm c_check_$STD_FOLDER.cmi >& /dev/null
+
+	ANSITERMINAL_INCLUDE=$LIB_INCLUDE
+
+
+	MACRO="A"
+	MACRO=$MACRO"C_LIB_CHECKING"
+
+
+	NAME=Cairo
+	STD_FOLDER=cairo
+	OFIND_NAME=cairo
+	LIB_FILE=cairo
+	MOD=Cairo
+	OPTIONS=""
+	NO_OPTIONAL=true
+
+	# test au cas ou un argument obligatoire est manquant
+	if test "$NAME" = "" || test "$STD_FOLDER" = "" || test "$OFIND_NAME" = "" || test "$LIB_FILE" = ""  || test "$MOD" = "" ; then
+		echo ""
+		echo "Can't check a library"
+		echo "Missing argument in $MACRO($NAME,$STD_FOLDER,$OFIND_NAME,$LIB_FILE,$MOD,$OPTIONS,$NO_OPTIONAL)"
+		echo ""
+		exit 1
+	fi
+
+	# affichage du nom de la librairie a checker (avec details sur l'optionalité)
+	if test "$NO_OPTIONAL" = true; then
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for requested library : $NAME" >&5
+$as_echo_n "checking for requested library : $NAME... " >&6; }
+	else
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for optional library  : $NAME" >&5
+$as_echo_n "checking for optional library  : $NAME... " >&6; }
+	fi
+
+	# si le fichier ml de test existe
+	if test -f c_check_$STD_FOLDER.ml ; then
+		# si on peut le supprimer
+		if test -w c_check_$STD_FOLDER.ml ; then
+			# on le supprimer
+			rm c_check_$STD_FOLDER.ml >& /dev/null
+		# sinon on arrete et on balance un message d'erreur (ie on a pas les droits sur le fichier
+		else
+			{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "Cannot remove c_check_cairo.ml. Please change its right with chmod 666 c_check_cairo.ml
+See \`config.log' for more details" "$LINENO" 5 ; }
+		fi
+	fi
+
+	# on prepare le fichier ml de test
+	echo "open $MOD;;" > c_check_$STD_FOLDER.ml
+
+	# si on arrive à l'executer avec la librairie dans le rep de lib de caml
+	if (ocamlc -c $OPTIONS c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# pas besoin d'include
+		LIB_INCLUDE=""
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in ocaml lib directory" >&5
+$as_echo "Found in ocaml lib directory" >&6; }
+
+	# sinon on essaie avec un repertoire dedié à la lib (-I +xxx yyy.cma)
+	elif (ocamlc -c $OPTIONS -I +$STD_FOLDER $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# si ca marche, on s'arrete et on precise le include
+		LIB_INCLUDE="-I +$STD_FOLDER"
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in $STD_FOLDER directory => $LIB_INCLUDE" >&5
+$as_echo "Found in $STD_FOLDER directory => $LIB_INCLUDE" >&6; }
+
+	# sinon, on essaie avec ocamlfind
+	else
+
+		# si on n'a pas ocamlfind , on s'arrete (dans le cas d'une lib oblig.) ou
+		# on lance un warning (dans le cas d'une lib optionelle)
+		if test "ocamlfind" = no ; then
+			if test "$NO_OPTIONAL" = "true"; then
+	  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+	  			LIB_INCLUDE="no"
+	  		else
+	  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+	  			LIB_INCLUDE="no"
+	  		fi
+
+	  	# sinon, ocamlfind est présent
+		else
+			# on regarde déjà si la lib est installée avec ocamlfind
+			if ocamlfind query $OFIND_NAME > /dev/null 2>&1 ; then
+				# si c'est le cas, on recupere le repertoire d'installation et le include correspondant
+			    LIB_INCLUDE=`ocamlfind query $OFIND_NAME`
+			    LIB_INCLUDE="-I $LIB_INCLUDE"
+
+			    # on teste maintenant si on peut exectuer le fichier ml de test
+			    if (ocamlc -c $OPTIONS $LIB_INCLUDE $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+			    	# on y arrive, on dit qu'on a trouvé la lib avec ocamlfind
+					{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found with ocamlfind => $LIB_INCLUDE" >&5
+$as_echo "Found with ocamlfind => $LIB_INCLUDE" >&6; }
+				# si on y arrive pas
+			    else
+			    	# suivant l'optionalité de la lib: un warning ou une erreur
+			    	if test "$NO_OPTIONAL" = "true"; then
+			  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+			  			LIB_INCLUDE="no"
+			  		else
+			  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+			  			LIB_INCLUDE="no"
+			  		fi
+				fi
+
+			# si la lib n'est pas installée avec ocamlfind
+			else
+		    	# suivant l'optionalité de la lib: un warning ou une erreur
+				if test "$NO_OPTIONAL" = "true"; then
+		  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+		  			LIB_INCLUDE="no"
+		  		else
+		  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+		  			LIB_INCLUDE="no"
+		  		fi
+			fi
+		fi
+	fi
+
+	# suppression du fichier ml de test
+	rm c_check_$STD_FOLDER.ml >& /dev/null
+	rm c_check_$STD_FOLDER.cmo >& /dev/null
+	rm c_check_$STD_FOLDER.cmi >& /dev/null
+
+	CAIRO_INCLUDE=$LIB_INCLUDE
+
+
+
+	MACRO="A"
+	MACRO=$MACRO"C_LIB_CHECKING"
+
+
+	NAME=Log
+	STD_FOLDER=log
+	OFIND_NAME=log
+	LIB_FILE=log
+	MOD=Log
+	OPTIONS=""
+	NO_OPTIONAL=true
+
+	# test au cas ou un argument obligatoire est manquant
+	if test "$NAME" = "" || test "$STD_FOLDER" = "" || test "$OFIND_NAME" = "" || test "$LIB_FILE" = ""  || test "$MOD" = "" ; then
+		echo ""
+		echo "Can't check a library"
+		echo "Missing argument in $MACRO($NAME,$STD_FOLDER,$OFIND_NAME,$LIB_FILE,$MOD,$OPTIONS,$NO_OPTIONAL)"
+		echo ""
+		exit 1
+	fi
+
+	# affichage du nom de la librairie a checker (avec details sur l'optionalité)
+	if test "$NO_OPTIONAL" = true; then
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for requested library : $NAME" >&5
+$as_echo_n "checking for requested library : $NAME... " >&6; }
+	else
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for optional library  : $NAME" >&5
+$as_echo_n "checking for optional library  : $NAME... " >&6; }
+	fi
+
+	# si le fichier ml de test existe
+	if test -f c_check_$STD_FOLDER.ml ; then
+		# si on peut le supprimer
+		if test -w c_check_$STD_FOLDER.ml ; then
+			# on le supprimer
+			rm c_check_$STD_FOLDER.ml >& /dev/null
+		# sinon on arrete et on balance un message d'erreur (ie on a pas les droits sur le fichier
+		else
+			{ { $as_echo "$as_me:${as_lineno-$LINENO}: error: in \`$ac_pwd':" >&5
+$as_echo "$as_me: error: in \`$ac_pwd':" >&2;}
+as_fn_error $? "Cannot remove c_check_log.ml. Please change its right with chmod 666 c_check_log.ml
+See \`config.log' for more details" "$LINENO" 5 ; }
+		fi
+	fi
+
+	# on prepare le fichier ml de test
+	echo "open $MOD;;" > c_check_$STD_FOLDER.ml
+
+	# si on arrive à l'executer avec la librairie dans le rep de lib de caml
+	if (ocamlc -c $OPTIONS c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# pas besoin d'include
+		LIB_INCLUDE=""
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in ocaml lib directory" >&5
+$as_echo "Found in ocaml lib directory" >&6; }
+
+	# sinon on essaie avec un repertoire dedié à la lib (-I +xxx yyy.cma)
+	elif (ocamlc -c $OPTIONS -I +$STD_FOLDER $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+		# si ca marche, on s'arrete et on precise le include
+		LIB_INCLUDE="-I +$STD_FOLDER"
+		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found in $STD_FOLDER directory => $LIB_INCLUDE" >&5
+$as_echo "Found in $STD_FOLDER directory => $LIB_INCLUDE" >&6; }
+
+	# sinon, on essaie avec ocamlfind
+	else
+
+		# si on n'a pas ocamlfind , on s'arrete (dans le cas d'une lib oblig.) ou
+		# on lance un warning (dans le cas d'une lib optionelle)
+		if test "ocamlfind" = no ; then
+			if test "$NO_OPTIONAL" = "true"; then
+	  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+	  			LIB_INCLUDE="no"
+	  		else
+	  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+	  			LIB_INCLUDE="no"
+	  		fi
+
+	  	# sinon, ocamlfind est présent
+		else
+			# on regarde déjà si la lib est installée avec ocamlfind
+			if ocamlfind query $OFIND_NAME > /dev/null 2>&1 ; then
+				# si c'est le cas, on recupere le repertoire d'installation et le include correspondant
+			    LIB_INCLUDE=`ocamlfind query $OFIND_NAME`
+			    LIB_INCLUDE="-I $LIB_INCLUDE"
+
+			    # on teste maintenant si on peut exectuer le fichier ml de test
+			    if (ocamlc -c $OPTIONS $LIB_INCLUDE $LIB_FILE.cma c_check_$STD_FOLDER.ml >& /dev/null) ; then
+			    	# on y arrive, on dit qu'on a trouvé la lib avec ocamlfind
+					{ $as_echo "$as_me:${as_lineno-$LINENO}: result: Found with ocamlfind => $LIB_INCLUDE" >&5
+$as_echo "Found with ocamlfind => $LIB_INCLUDE" >&6; }
+				# si on y arrive pas
+			    else
+			    	# suivant l'optionalité de la lib: un warning ou une erreur
+			    	if test "$NO_OPTIONAL" = "true"; then
+			  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+			  			LIB_INCLUDE="no"
+			  		else
+			  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+			  			LIB_INCLUDE="no"
+			  		fi
+				fi
+
+			# si la lib n'est pas installée avec ocamlfind
+			else
+		    	# suivant l'optionalité de la lib: un warning ou une erreur
+				if test "$NO_OPTIONAL" = "true"; then
+		  			as_fn_error $? "The $NAME library is missing." "$LINENO" 5
+		  			LIB_INCLUDE="no"
+		  		else
+		  			{ $as_echo "$as_me:${as_lineno-$LINENO}: result: The $NAME library is missing." >&5
+$as_echo "The $NAME library is missing." >&6; }
+		  			LIB_INCLUDE="no"
+		  		fi
+			fi
+		fi
+	fi
+
+	# suppression du fichier ml de test
+	rm c_check_$STD_FOLDER.ml >& /dev/null
+	rm c_check_$STD_FOLDER.cmo >& /dev/null
+	rm c_check_$STD_FOLDER.cmi >& /dev/null
+
+	LOG_INCLUDE=$LIB_INCLUDE
+
 
 	# Check whether --enable-debug was given.
 if test "${enable_debug+set}" = set; then :
@@ -2026,40 +2646,6 @@ else
 fi
 
 
-
-	# Look for cairo
-	{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for cairo" >&5
-$as_echo_n "checking for cairo... " >&6; }
-	if test -f c_check_cairo.ml ; then
-	   	if test -w c_check_cairo.ml ; then
-		       	rm c_check_cairo.ml >& /dev/null
-	   	else
-		       	as_fn_error $? "Cannot remove c_check_cairo.ml. Please change its right with chmod 666 c_check_cairo.ml" "$LINENO" 5
-	   	fi
-	fi
-	echo "open Cairo;;" > c_check_cairo.ml
-	if (ocamlc -c -I +lablgtk2 lablgtk.cma -I +cairo cairo.cma c_check_cairo.ml >& /dev/null) ; then
-		{ $as_echo "$as_me:${as_lineno-$LINENO}: result: standard" >&5
-$as_echo "standard" >&6; }
-		CAIRO="yes"
-		CAIROLIB="-I +lablgtk2"
-	else
-		if test "$OCAMLFIND" = no ; then
-			as_fn_error $? "The cairo library is missing." "$LINENO" 5
-			CAIRO=no
-		else
-			if $OCAMLFIND query cairo > /dev/null 2>&1 ; then
-				{ $as_echo "$as_me:${as_lineno-$LINENO}: result: ocamlfind" >&5
-$as_echo "ocamlfind" >&6; }
-			else
-	  			as_fn_error $? "The cairo library is missing." "$LINENO" 5
-				CAIRO=no
-			fi
-		fi
-	fi
-	rm c_check_cairo.ml >& /dev/null
-	rm c_check_cairo.cmo >& /dev/null
-	rm c_check_cairo.cmi >& /dev/null
 
 
 	if test "x$with_debug" != xno ; then
@@ -2143,7 +2729,6 @@ fi
 	# Checks for typedefs, structures, and compiler characteristics.
 
 	# Checks for library functions.
-
 
 
 

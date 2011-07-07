@@ -27,24 +27,29 @@ clean:
 purge-makefile:
 	rm -rf Makefile src/Makefile test/Makefile gui/Makefile
 
-conf:
+conf: config/configure.in
+	cd config && rm -rf ac_lib_checking.*
+	cd config && wget https://gforge.inria.fr/scm/viewvc.php/*checkout*/ac_lib_checking/ac_lib_checking.m4?root=semagramme || true
+	cd config && mv ac_lib_checking.m4?root=semagramme ac_lib_checking.m4 || true
 	cd config && aclocal
-	autoconf -o configure config/configure.in
-	
+	cd config && autoconf -o ../configure configure.in
+	rm -rf config.status config.log autom4te.cache config/autom4te.cache
+
 install:
 	rm -f @OCAMLLIB@/dep2pict.a @OCAMLLIB@/dep2pict.cma @OCAMLLIB@/dep2pict.cmi @OCAMLLIB@/dep2pict.cmxa
 	cp lib/* @OCAMLLIB@/
 	mkdir -p $(DATA_DIR)
 	cp src/dtd.xml $(DATA_DIR)
-	
+
 destroot:
 	mkdir -p $(DESTDIR)@OCAMLLIB@
 	cp lib/* $(DESTDIR)@OCAMLLIB@/
 	mkdir -p $(DESTDIR)$(DATA_DIR)
 	cp src/dtd.xml $(DESTDIR)$(DATA_DIR)
-	
-	
-d:
+
+
+.PHONY: doc
+doc:
 	rm -rf doc/*
 	mkdir doc
 	ocamldoc -html -d doc -I src/ src/dep2pict_types.ml src/dep2pict_utils.ml src/deppars.ml src/deplex.ml src/dep2svg.ml src/dep2png.ml src/dep2pict.ml

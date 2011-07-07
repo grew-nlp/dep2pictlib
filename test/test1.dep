@@ -1,13 +1,14 @@
 [GR_GRAPH] { 
-        edge_label_size=9;
-        vspace=14;
-        subword_size=8;         
+        edge_label_size="9";
+        vspace="14";
+        subword_size="8";    
+        background="blue";     
 }
 [WORDS] {
         difficile { word="difficile"; subword="cat=adj:C:red#lemma=difficile:C:blue#test=test:C:orange"; }
 }
 [GROUPS] {
-   ADJ { words = [difficile..difficile]; subword = "ADJ"; background=#FFCCCC; }
+   ADJ { words = [difficile..difficile]; subword = "ADJ"; background="#FFCCCC"; }
 }
 [EDGES] {
 }

@@ -1,4 +1,4 @@
-VERSION = 2.5.5
+VERSION = 2.6.0
 
 
 INSTALL_DIR = @OCAMLLIB@
@@ -12,11 +12,17 @@ XML_LIGHT_DIR = @XMLLIGHT_INCLUDE@
 XML_LIGHT_BYTE = $(XML_LIGHT_DIR) xml-light.cma
 XML_LIGHT_OPT = $(XML_LIGHT_DIR) xml-light.cmxa
 
-ANSITERMINAL_BYTE = ANSITerminal.cma
-ANSITERMINAL_OPT = ANSITerminal.cmxa
+ANSITERMINAL_DIR = @ANSITERMINAL_INCLUDE@
+ANSITERMINAL_BYTE = $(ANSITERMINAL_DIR) ANSITerminal.cma
+ANSITERMINAL_OPT = $(ANSITERMINAL_DIR) ANSITerminal.cmxa
 
-LOG_BYTE = log.cma
-LOG_OPT = log.cmxa
+LOG_DIR = @LOG_INCLUDE@
+LOG_BYTE = $(LOG_DIR) log.cma
+LOG_OPT = $(LOG_DIR) log.cmxa
+
+CAIRO_DIR = @CAIRO_INCLUDE@
+CAIRO_BYTE = $(CAIRO_DIR) cairo.cma
+CAIRO_OPT = $(CAIRO_DIR) cairo.cmxa
 
 OCAMLLIB = @OCAMLLIB@
 OCAMLYACC = @OCAMLYACC@
@@ -43,6 +49,7 @@ infos:
 	@echo "xml-light            -> " $(XML_LIGHT_OPT)
 	@echo "ansiterminal         -> " $(ANSITERMINAL_OPT)
 	@echo "log                  -> " $(LOG_OPT)
+	@echo "cairo                -> " $(CAIRO_OPT)
 	@echo ""
 	@echo "byte compil flags    -> " $(BYTE_FLAGS)
 	@echo "native compil flags  -> " $(OPT_FLAGS)

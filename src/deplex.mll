@@ -78,10 +78,11 @@ and main = parse
 	| "top"						{ TOP }
 	| "bottom"					{ BOTTOM }
 	| "left"					{ LEFT }
+	| "\"left\""				{ LEFT2 }
 	| "right"					{ RIGHT }
+	| "\"right\""				{ RIGHT2 }
 	
 	| integer as v				{ INT(v) }
-	| float_ as v 				{ FLOAT(v) }
 	| value as v				{ VALUE(v) }
 	
 	

@@ -1,5 +1,5 @@
-[GRAPH] {
-	background=#EEEEEE;
+[GR_GRAPH] {
+	background="#ABCDEF";
 	vspace=15;
 	hspace=5;
 	margin_left=10;
@@ -11,129 +11,64 @@
 }
 
 [WORDS] {
-	"La" { 
-		fontsize=24;
-		subword=det;
+	la { 
+		word="La";
+		subword="det";
 	}
-	"France" { subword=NP; }
-	"profite" { subword=verb; }
-	"aussi" { }
-	"de" { }
-	"cette" { }
-	"tendance" { subword=NP; }
-	"générale" { }
-	"." { }
+	france { word="France";subword="NP"; }
+	profite { word="profite";subword="verb"; }
+	aussi { word="aussi"}
+	de { word="de"}
+	cette { word="cette"}
+	tendance { word="tendance";subword="NP"; }
+	generale { word="general"}
+	punct { word="."}
 }
 
 [GROUPS] { 
-	"group" { 
-		words= [ 0 @ 1 @ ] ; 
+	group1 { 
+		words= [ la..france ] ; 
 	}
 	
-	"group2" { 
-		words= [ 4 @ 5 @ 6 @ ] ;
+	group2 { 
+		words= [ de..tendance ] ;
 	}
-	"group3" {
-		words= [ 7 @ ];
+	group3 {
+		words= [ generale..generale ];
 		bordercolor=red;
 	}
-	"group4" {
-		words= [ 8 @ ];
+	group4 {
+		words= [ punct..punct ];
 		bordercolor=green;
 	}
 }
 
-[WORDS_EDGES] {
-	0 -> 1 { 
-		label=simple;
-		fromform=ball;
+[EDGES] {
+	la -> france { 
+		label="simple";
 	}
-	0 -> 2 {
-		label=not_oriented;
-		fromform=ball;
+	la -> profite {
+		label="not_oriented";
 	}
-	2 -> 3 {
-		label=all_red; 
+	profite -> aussi {
+		label="all_red"; 
 		color=red; 
 		forecolor=red;
-		fromform=ball;
 	}
-	2 -> 4 {
-		label=red_label; 
-		color=black; 
-		forecolor=red;
-		fromform=ball;
+	group2 -> profite {
+		label="CPL-V"; 
 	}
-	2 -> 1 {
-		label=red_label; 
-		color=black; 
-		forecolor=red;
-		fromform=ball;
+	generale -> group2 {
+		label="MOD-N";
 	}
-	2 -> 1 {
-		label=red_label; 
-		color=black; 
-		forecolor=red;
-		fromform=ball;
+	group1 -> profite {
+		label="SUJ-V";
 	}
-	1 -> 0 {
-		label=red_label; 
-		color=black; 
-		forecolor=red;
-		fromform=ball;
+	group1 -> profite {
+		label="SUJ-V";
 	}
-	2 -> 5 {
-		label=red_edge; 
-		color=red; 
-		fromform=ball;
-		}
-	5 -> 6 {
-		label=dot_edge; 
-		color=green; 
-		style=dot;
-		fromform=ball;
-	}
-	5 -> 7 {
-		label=dashed_edge; 
-		color=violet; 
-		style=dashed;
-		fromform=ball;
-	}
-	7 -> 5 {
-		label=solid_edge;
-		color=brown;
-		fromform=ball;
-	}
-	0 -> 7 { 
-		label=big_edge_{color:green,forecolor:gray,style:dot,oriented:false}; 
-		color=green; 
-		forecolor=gray; 
-		style=dot; 
-		fromform=ball;
-		label_align=0;
-	}
-	3 -> 2 {
-		label=MOD-V; 
-	}
-	4 -> 6 { }
-}
-
-
-[GROUPS_EDGES] {
-	10 -> 2 {
-		label=CPL-V; 
-	}
-	7 -> 10 {
-		label=MOD-N;
-	}
-	9 -> 2 {
-		label=SUJ-V;
-	}
-	9 -> 2 {
-		label=SUJ-V;
-	}
-	9 -> 3 {
-		label=SUJ-V;
+	group1 -> aussi {
+		label="SUJ-V";
 	}
 
 }

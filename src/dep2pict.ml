@@ -166,7 +166,6 @@ module Dep2pict =
 			Dep2pict_global.reinit();
 			first_level_top_to_add := 0.;
 			let lexbuf =  Lexing.from_string dep_string in
-			let lexbuf =  Lexing.from_string dep_string in
 			let graph = Deppars.main Deplex.main lexbuf in
 			nodes_placement graph;
 			graph
