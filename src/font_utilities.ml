@@ -27,5 +27,7 @@ module Font_utilities = struct
 			res
 		)
 		
-	let remove_tmp_file () = Sys.remove "/tmp/tmp.svg"
+	let remove_tmp_file () = 
+		if (Sys.file_exists "/tmp/tmp.svg") then
+			Sys.remove "/tmp/tmp.svg"
 end
