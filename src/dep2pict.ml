@@ -975,8 +975,8 @@ module Dep2pict =
 		Nodes.iter (fun n -> match n with 
 			| Word word -> 
 				if (word.subword <> "") then (
-					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-					let splitted = Str.split (Str.regexp "#") word.subword in
+					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
+					let splitted = Str.split (Str.regexp "#") word.original_subword in
 					if (List.length splitted > 1) then (
 						min_height := Dep2pict_utils.max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.);					
 					) else (
@@ -1046,7 +1046,7 @@ module Dep2pict =
 									e.gey4 <- 
 										if (w2.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.subword in
+											let splitted = Str.split (Str.regexp "#") w2.original_subword in
 											if (List.length splitted > 1) then (
 												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.				
 											) else (
@@ -1063,7 +1063,7 @@ module Dep2pict =
 									e.gey1 <- 
 									if (w1.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.subword in
+											let splitted = Str.split (Str.regexp "#") w1.original_subword in
 											if (List.length splitted > 1) then (
 												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.1.			
 											) else (
@@ -1092,7 +1092,7 @@ module Dep2pict =
 									e.gey1 <- 
 									if (w1.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.subword in
+											let splitted = Str.split (Str.regexp "#") w1.original_subword in
 											if (List.length splitted > 1) then (
 												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
 											) else (
@@ -1106,7 +1106,7 @@ module Dep2pict =
 									e.gey4 <- 
 										if (w2.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.subword in
+											let splitted = Str.split (Str.regexp "#") w2.original_subword in
 											if (List.length splitted > 1) then (
 												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
 											) else (
@@ -1160,7 +1160,7 @@ module Dep2pict =
 									e.gey4 <-
 										if (w2.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.subword in
+											let splitted = Str.split (Str.regexp "#") w2.original_subword in
 											if (List.length splitted > 1) then (
 												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
 											) else (
@@ -1177,7 +1177,7 @@ module Dep2pict =
 									e.gey1 <-
 										if (w1.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.subword in
+											let splitted = Str.split (Str.regexp "#") w1.original_subword in
 											if (List.length splitted > 1) then (
 												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.			
 											) else (
@@ -1209,7 +1209,7 @@ module Dep2pict =
 									e.gey1 <- 
 									if (w1.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.subword in
+											let splitted = Str.split (Str.regexp "#") w1.original_subword in
 											if (List.length splitted > 1) then (
 												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
 											) else (
@@ -1222,7 +1222,7 @@ module Dep2pict =
 									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
 									e.gey4 <- if (w2.subword <> "") then  (
 											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.subword in
+											let splitted = Str.split (Str.regexp "#") w2.original_subword in
 											if (List.length splitted > 1) then (
 												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
 											) else (
