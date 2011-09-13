@@ -447,6 +447,7 @@ module Dep2pict =
 								| _ -> ()
 							end;
 						);
+						
 						(* calcul du nombre d'arc en dessous du courant *)
 						Edges.iter (fun e2 ->
 							match e2 with 
@@ -553,11 +554,13 @@ module Dep2pict =
 								);
 							| _ -> ()
 					) (Edges.filter (fun ee -> match ee with Word_edge eee -> eee.wetop && (compare_edges (Word_edge eee) (Word_edge e) == -1)  | _ -> false) graph.edges);
+
 (*					Printf.printf "from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
 					if (!level > 0) then (
 						let to_re_evaluate () = Edges.filter ( fun ex ->
 							match ex with 
 								| Word_edge e3 -> 
+								  (* l'arc est en dessous de l'arc testé *)
 									if (e3.wetop && e3.weindex != e.weindex && e3.welevel >= e.welevel) then (
 (*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.wefrom_node e3.weto_node e3.welevel;*)
 										if (abs(e3.wefrom_node-e3.weto_node) >= abs(e.wefrom_node-e.weto_node)) then (
@@ -566,14 +569,16 @@ module Dep2pict =
 											third = max e.wefrom_node e.weto_node and
 											fourth = max e3.wefrom_node e3.weto_node in
 (*											Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
-											first <= second && second < third && third <= fourth && (truncate e.welevel) <= (truncate e3.welevel)
-										) else (
+											let one = first <= second && second <= third && third <= fourth in
+											let two = second <= first && first <= third && third <= fourth in
+											one || two && (truncate e.welevel) <= (truncate e3.welevel)
+										) else ( (* l'arc est au dessus de l'arc testé *)
 											let first = min e3.wefrom_node e3.weto_node and
 											second = min e.wefrom_node e.weto_node and
 											third = max e3.wefrom_node e3.weto_node and
 											fourth = max e.wefrom_node e.weto_node in
-											let one = first < second && second < third && third < fourth in
-											let two = second < first && first < fourth && fourth < third in
+											let one = first <= second && second <= third && third <= fourth in
+											let two = second <= first && first <= fourth && fourth <= third in
 											one || two && (truncate e.welevel) <= (truncate e3.welevel)
 										)
 									) else (
@@ -587,7 +592,8 @@ module Dep2pict =
 									e4.welevel <- e4.welevel +. 1.
 								| _ ->()
 						) (to_re_evaluate ());
-					)
+					);
+					e.welabel <- Printf.sprintf "%f" e.welevel;
 				| Group_edge e -> ()
 		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 		
@@ -612,6 +618,7 @@ module Dep2pict =
 						let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
 						let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
 						
+(*						Printf.printf "[DEBUG] from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
 						(* si arc positif -> *)
 						if (e.wefrom_node < e.weto_node) then (
 							(* decalage à droite pour le noeud d'origine *)
@@ -639,7 +646,7 @@ module Dep2pict =
 								| _,_ -> ()
 							end;
 							
-						) else (
+						) else ( (* arc <- *)
 							(* decalage à gauche pour le noeud d'origine *)
 							let tmp = Edges.filter (fun ee -> match ee with 
 								| Word_edge ee -> ee.welevel > e.welevel && ((e.wefrom_node == ee.wefrom_node && ee.weto_node < e.wefrom_node) || (ee.wefrom_node < e.wefrom_node && e.wefrom_node == ee.weto_node)) 
@@ -937,7 +944,7 @@ module Dep2pict =
 						let to_re_evaluate = Edges.filter ( fun ex ->
 							match ex with 
 								| Group_edge e3 -> 
-									if (e3.geindex != e.geindex) then ( 
+									if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then ( 
 (*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.gefrom_node e3.geto_node e3.gelevel;*)
 										if (abs(e3.gefrom_node-e3.geto_node) >= abs(e.gefrom_node-e.geto_node)) then ( 
 											let first = min e3.gefrom_node e3.geto_node and
@@ -945,14 +952,16 @@ module Dep2pict =
 											third = max e.gefrom_node e.geto_node and
 											fourth = max e3.gefrom_node e3.geto_node in
 (*											Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
-											first <= second && second < third && third <= fourth && (truncate e.gelevel) <= (truncate e3.gelevel)
+											let one = first <= second && second <= third && third <= fourth in
+											let two = second <= first && first <= third && third <= fourth in
+											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
 										) else ( 
 											let first = min e3.gefrom_node e3.geto_node and
 											second = min e.gefrom_node e.geto_node and
 											third = max e3.gefrom_node e3.geto_node and
 											fourth = max e.gefrom_node e.geto_node in
-											let one = first < second && second < third && third < fourth in
-											let two = second < first && first < fourth && fourth < third in
+											let one = first <= second && second <= third && third <= fourth in
+											let two = second <= first && first <= fourth && fourth <= third in
 											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
 										)
 									) else ( 
