@@ -592,8 +592,7 @@ module Dep2pict =
 									e4.welevel <- e4.welevel +. 1.
 								| _ ->()
 						) (to_re_evaluate ());
-					);
-					e.welabel <- Printf.sprintf "%f" e.welevel;
+					)
 				| Group_edge e -> ()
 		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 		
