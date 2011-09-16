@@ -1,14 +1,163 @@
-[GR_GRAPH] { 
-        edge_label_size="9";
-        vspace="14";
-        subword_size="8";    
-        background="blue";     
-}
-[WORDS] {
-        difficile { word="difficile"; subword="cat=adj:C:red#lemma=difficile:C:blue#test=test:C:orange"; }
-}
-[GROUPS] {
-   ADJ { words = [difficile..difficile]; subword = "ADJ"; background="#FFCCCC"; }
-}
-[EDGES] {
-}
+[GRAPH] { opacity=0; scale = 200; fontname="Arial"; }
+[WORDS] { 
+N0 {  word="D'_autre_part"; subword="cat=adv#lemma=d'autre_part";  }
+N22 {  word="à"; subword="cat=prep#lemma=à#prep=à";  }
+N33 {  word="neuf"; subword="cat=det#lemma=neuf";  }
+N44 {  word="mois"; subword="cat=n#lemma=mois";  }
+N55 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N59 {  word="les"; subword="cat=det#lemma=le";  }
+N60 {  word="élections"; subword="cat=n#lemma=élection";  }
+N61 {  word="législatives"; subword="cat=adj#lemma=législatif";  }
+N2 {  word="comment"; subword="cat=adv#lemma=comment";  }
+N3 {  word="un"; subword="cat=det#lemma=un";  }
+N4 {  word="premier"; subword="cat=adj#lemma=premier";  }
+N2300 {  word="ε"; subword="cat=prorel#lemma=dont";  }
+N7 {  word="la"; subword="cat=det#lemma=le";  }
+N8 {  word="préoccupation"; subword="cat=n#lemma=préoccupation";  }
+N9 {  word="majeure"; subword="cat=adj#lemma=majeur";  }
+N10 {  word="dans"; subword="cat=prep#lemma=dans#prep=dans";  }
+N12 {  word="le"; subword="cat=det#lemma=le";  }
+N13 {  word="domaine"; subword="cat=n#lemma=domaine";  }
+N14 {  word="social"; subword="cat=adj#lemma=social";  }
+N16 {  word="été"; subword="cat=v#lemma=être#mood=ind#tense=futur_ant#voice=unk";  }
+N17 {  word="d'"; subword="cat=prep#lemma=de#prep=d'";  }
+N18 {  word="enterrer"; subword="cat=v#lemma=enterrer#mood=inf#tense=present#voice=unk";  }
+N19 {  word="les"; subword="cat=det#lemma=le";  }
+N20 {  word="projets"; subword="cat=n#lemma=projet";  }
+N21 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N23 {  word="réforme"; subword="cat=n#lemma=réforme";  }
+N1821 {  word="ε"; subword="lemma=_q";  }
+N25 {  word="qu'"; subword="cat=cs#lemma=que";  }
+N28 {  word="agisse"; subword="cat=v#frame=pseudo_se-pseudo_il-objde-OPTobjp_dans_1#lemma=agir#mood=subj#pseudo_il=true#pseudo_se=true#tense=present#voice=unk";  }
+N2818 {  word="ε";  }
+N896 {  word="ε";  }
+N30 {  word="les"; subword="cat=det#lemma=le";  }
+N31 {  word="retraites"; subword="cat=n#lemma=retraite";  }
+N32 {  word=","; subword="cat=ponct#lemma=,";  }
+N34 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N35 {  word="la"; subword="cat=det#lemma=le";  }
+N36 {  word="dépendance"; subword="cat=n#lemma=dépendance";  }
+N37 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N38 {  word="les"; subword="cat=det#lemma=le";  }
+N39 {  word="personnes"; subword="cat=n#lemma=personne";  }
+N40 {  word="âgées"; subword="cat=adj#lemma=âgé";  }
+N41 {  word="ou"; subword="cat=cc#lemma=ou";  }
+N42 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N43 {  word="le"; subword="cat=det#lemma=le";  }
+N45 {  word="travail"; subword="cat=n#lemma=travail";  }
+N46 {  word="de"; subword="cat=prep#lemma=de#prep=de";  }
+N47 {  word="le"; subword="cat=det#lemma=le";  }
+N48 {  word="dimanche"; subword="cat=n#lemma=dimanche";  }
+N50 {  word="peut"; subword="cat=v#frame=OPTobj_0#lemma=pouvoir#mood=ind#tense=present#voice=unk";  }
+N51 {  word="-il"; subword="cat=pro#lemma=il";  }
+N1849 {  word="ε"; subword="lemma=_q";  }
+N52 {  word="prétendre"; subword="cat=v#lemma=prétendre#mood=inf#tense=present#voice=unk";  }
+N53 {  word="exercer"; subword="cat=v#lemma=exercer#mood=inf#tense=present#voice=unk";  }
+N54 {  word="une"; subword="cat=det#lemma=un";  }
+N56 {  word="pression"; subword="cat=n#lemma=pression";  }
+N57 {  word="efficace"; subword="cat=adj#lemma=efficace";  }
+} 
+[EDGES] { 
+N0 -> N50 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N0 -> N50 { label = "H"; forecolor=green; color=green; bottom; }
+N2 -> N50 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N2 -> N50 { label = "H"; forecolor=green; color=green; bottom; }
+N3 -> N51 { label = "H"; forecolor=green; color=green; bottom; }
+N3 -> N51 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N4 -> N51 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N4 -> N51 { label = "EQ"; forecolor=green; color=green; bottom; }
+N7 -> N8 { label = "H"; forecolor=green; color=green; bottom; }
+N7 -> N8 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N9 -> N8 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N9 -> N8 { label = "EQ"; forecolor=green; color=green; bottom; }
+N10 -> N8 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N10 -> N8 { label = "EQ"; forecolor=green; color=green; bottom; }
+N10 -> N13 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N10 -> N13 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N12 -> N13 { label = "H"; forecolor=green; color=green; bottom; }
+N12 -> N13 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N14 -> N13 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N14 -> N13 { label = "EQ"; forecolor=green; color=green; bottom; }
+N16 -> N8 { label = "SUJ"; }
+N16 -> N17 { label = "ATS"; }
+N16 -> N51 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N16 -> N51 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N17 -> N18 { label = "OBJ"; }
+N18 -> N8 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N18 -> N8 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N18 -> N20 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N18 -> N20 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N19 -> N20 { label = "H"; forecolor=green; color=green; bottom; }
+N19 -> N20 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N20 -> N25 { label = "DEP"; }
+N21 -> N20 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N21 -> N20 { label = "EQ"; forecolor=green; color=green; bottom; }
+N21 -> N23 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N21 -> N23 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N22 -> N44 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N22 -> N44 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N22 -> N50 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N22 -> N50 { label = "EQ"; forecolor=green; color=green; bottom; }
+N25 -> N28 { label = "OBJ"; }
+N28 -> N31 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N28 -> N31 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N28 -> N896 { label = "ARG3"; forecolor=green; color=green; bottom; }
+N28 -> N896 { label = "EQ"; forecolor=green; color=green; bottom; }
+N28 -> N2818 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N28 -> N2818 { label = "EQ"; forecolor=green; color=green; bottom; }
+N30 -> N31 { label = "H"; forecolor=green; color=green; bottom; }
+N30 -> N31 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N32 -> N34 { label = "DEP_COORD"; }
+N33 -> N44 { label = "H"; forecolor=green; color=green; bottom; }
+N33 -> N44 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N34 -> N36 { label = "OBJ"; }
+N35 -> N36 { label = "H"; forecolor=green; color=green; bottom; }
+N35 -> N36 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N37 -> N36 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N37 -> N36 { label = "EQ"; forecolor=green; color=green; bottom; }
+N37 -> N39 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N37 -> N39 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N38 -> N39 { label = "H"; forecolor=green; color=green; bottom; }
+N38 -> N39 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N40 -> N39 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N40 -> N39 { label = "EQ"; forecolor=green; color=green; bottom; }
+N41 -> N42 { label = "DEP_COORD"; }
+N42 -> N45 { label = "OBJ"; }
+N43 -> N45 { label = "H"; forecolor=green; color=green; bottom; }
+N43 -> N45 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N46 -> N45 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N46 -> N45 { label = "EQ"; forecolor=green; color=green; bottom; }
+N46 -> N48 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N46 -> N48 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N47 -> N48 { label = "H"; forecolor=green; color=green; bottom; }
+N47 -> N48 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N50 -> N51 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N50 -> N51 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N50 -> N52 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N50 -> N52 { label = "EQ"; forecolor=green; color=green; bottom; }
+N51 -> N2300 { label = "OBJP"; forecolor=blue; color=blue; bottom; }
+N52 -> N51 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N52 -> N51 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N52 -> N53 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N52 -> N53 { label = "EQ"; forecolor=green; color=green; bottom; }
+N53 -> N51 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N53 -> N51 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N53 -> N56 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N53 -> N56 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N54 -> N56 { label = "H"; forecolor=green; color=green; bottom; }
+N54 -> N56 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N55 -> N44 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N55 -> N44 { label = "EQ"; forecolor=green; color=green; bottom; }
+N55 -> N60 { label = "ARG2"; forecolor=green; color=green; bottom; }
+N55 -> N60 { label = "NEQ"; forecolor=green; color=green; bottom; }
+N57 -> N56 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N57 -> N56 { label = "EQ"; forecolor=green; color=green; bottom; }
+N59 -> N60 { label = "H"; forecolor=green; color=green; bottom; }
+N59 -> N60 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N61 -> N60 { label = "ARG1"; forecolor=green; color=green; bottom; }
+N61 -> N60 { label = "EQ"; forecolor=green; color=green; bottom; }
+N1821 -> N23 { label = "H"; forecolor=green; color=green; bottom; }
+N1821 -> N23 { label = "RSTR"; forecolor=green; color=green; bottom; }
+N1849 -> N51 { label = "H"; forecolor=green; color=green; bottom; }
+N1849 -> N51 { label = "RSTR"; forecolor=green; color=green; bottom; }
+} 

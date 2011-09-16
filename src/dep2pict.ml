@@ -522,31 +522,24 @@ module Dep2pict =
 						match e2 with 
 							| Word_edge e2 ->
 								if (e2.weindex != e.weindex) then ( 
-(*									Printf.printf "from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
-(*									Printf.printf "vs from : %d; to : %d; level : %f\n%!" e2.wefrom_node e2.weto_node e2.welevel;*)
 									(* calcul des niveaux pour les arcs croisés *)
 									let a = e2.wefrom_node
 									and b = e2.weto_node in
-(*									let c = e.wefrom_node*)
-(*									and d = e.weto_node in*)
-									if (e.wefrom_node < e.weto_node) then ( (* premier arc -> *)
-										
-										if (a > e.wefrom_node && a < e.weto_node && (b > e.weto_node || b < e.wefrom_node) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-(*											Printf.printf "ici1\n%!";*)
+									let c = e.wefrom_node
+									and d = e.weto_node in
+									if (c < d) then ( (* premier arc -> *)
+										if (a > c && a < d && (b > d || b < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
 											e.welevel <- e2.welevel +.1.;
 											incr level;
-										) else if (b > e.wefrom_node && b < e.weto_node && (a > e.weto_node || a < e.wefrom_node) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-(*											Printf.printf "ici2\n%!";*)
+										) else if (b > c && b < d && (a > d || a < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
 											e.welevel <- e2.welevel +.1.;
 											incr level;
 										)
 									) else ( (* premier arc <- *)
-										if (a < e.wefrom_node && a > e.weto_node && (b < e.weto_node || b > e.wefrom_node) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-(*											Printf.printf "ici3\n%!";*)
+										if (a < c && a > d && (b < d || b > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
 											e.welevel <- e2.welevel +.1.;
 											incr level;
-										) else if (b < e.wefrom_node && b > e.weto_node && (a < e.weto_node || a > e.wefrom_node) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-(*											Printf.printf "ici4\n%!";*)
+										) else if (b < c && b > d && (a < d || a > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
 											e.welevel <- e2.welevel +.1.;
 											incr level;
 										)
@@ -592,7 +585,8 @@ module Dep2pict =
 									e4.welevel <- e4.welevel +. 1.
 								| _ ->()
 						) (to_re_evaluate ());
-					)
+					);
+(*					e.welabel <- Printf.sprintf "%f" e.welevel;*)
 				| Group_edge e -> ()
 		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 		
@@ -869,6 +863,7 @@ module Dep2pict =
 													if (_1<=_2 && _3<=_4) then
 														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
+												  Printf.printf "ici";
 													let _1 = eto
 													and _2 = e2to
 													and _3 = e2from
@@ -877,15 +872,15 @@ module Dep2pict =
 														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
 												)
 											);
-
-											if (e.gelevel == 0.) then (
-												e.gelevel <- 1.;
-											);
-										)
+                      if (e.gelevel < 1.) then (
+							          e.gelevel <- 1.;
+						          );
+										);
+										
 									| _ -> ()
 							) edges2;
 						);
-(*					Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel*)
+					Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel
 		) edges2;
 		
 		Edges2.iter ( 
@@ -910,13 +905,7 @@ module Dep2pict =
 										with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
 									let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
 									let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-(*									let c = e.gefrom_node*)
-(*									and d = e.geto_node in*)
-
-(*									Printf.printf "\nCompare -> from %d to %d (%d,%d)\n%!" (e.gefrom_node+1) (e.geto_node+1) c d;*)
-(*									Printf.printf "        -> from %d to %d (%d,%d)\n%!" (e2.gefrom_node+1) (e2.geto_node+1) a b;*)
-									if (e.gefrom_node < e.geto_node) then ( (* premier arc -> *)
-										
+									if (c < d) then ( (* premier arc -> *)
 										if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
 											e.gelevel <- e2.gelevel +.1.;
 											incr level;
@@ -933,32 +922,35 @@ module Dep2pict =
 											incr level;
 										)
 									);
-(*									Printf.printf "e.level = %2f\n%!" e.gelevel;*)
-(*									Printf.printf "e2.level = %2f\n%!" e2.gelevel;*)
 								)
 							| _ -> ()
 					) edges2;
-(*					Printf.printf "from : %d; to : %d; level : %f\n%!" e.gefrom_node e.geto_node e.gelevel;*)
 					if (!level > 0) then ( 
 						let to_re_evaluate = Edges.filter ( fun ex ->
 							match ex with 
 								| Group_edge e3 -> 
 									if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then ( 
 (*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.gefrom_node e3.geto_node e3.gelevel;*)
-										if (abs(e3.gefrom_node-e3.geto_node) >= abs(e.gefrom_node-e.geto_node)) then ( 
-											let first = min e3.gefrom_node e3.geto_node and
-											second = min e.gefrom_node e.geto_node and
-											third = max e.gefrom_node e.geto_node and
-											fourth = max e3.gefrom_node e3.geto_node in
+                    let nodeA = try	Dep2pict_types.get_word e3.gefrom_node graph.nodes
+										  with Not_found -> Dep2pict_types.get_group e3.gefrom_node graph.nodes in
+									  let nodeB = try	Dep2pict_types.get_word e3.geto_node graph.nodes
+										  with Not_found ->  Dep2pict_types.get_group e3.geto_node graph.nodes in
+									  let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+									  let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+										if (abs(a-b) >= abs(c-d)) then ( 
+											let first = min a b and
+											second = min c d and
+											third = max c d and
+											fourth = max a b in
 (*											Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
 											let one = first <= second && second <= third && third <= fourth in
 											let two = second <= first && first <= third && third <= fourth in
 											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
 										) else ( 
-											let first = min e3.gefrom_node e3.geto_node and
-											second = min e.gefrom_node e.geto_node and
-											third = max e3.gefrom_node e3.geto_node and
-											fourth = max e.gefrom_node e.geto_node in
+											let first = min a b and
+											second = min c d and
+											third = max a b and
+											fourth = max c d in
 											let one = first <= second && second <= third && third <= fourth in
 											let two = second <= first && first <= fourth && fourth <= third in
 											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
@@ -974,9 +966,77 @@ module Dep2pict =
 									e4.gelevel <- e4.gelevel +. 1.
 								| _ ->()
 						) to_re_evaluate;
-					)
+					);
+(*					e.gelabel <- Printf.sprintf "%f" e.gelevel;*)
 				| Word_edge e -> ()
 		) edges2;
+		
+		let edges3 = Dep2pict_types.tranform_edges_to_edges3 graph in
+		
+		Edges3.iter ( 
+			fun e ->
+			match e with
+			  Group_edge e ->
+			    if (e.gelevel > 0.) then (
+			      let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
+						  with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+					  let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
+						  with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+					  let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+					  let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+			      let efrom = min c d in
+			      let eto = max c d in
+			      let need_down_step = ref true in
+					  Edges3.iter ( 
+			        fun e2 ->
+			        match e2 with
+			          Group_edge e2 ->
+					        if (e2.geindex != e.geindex && e2.gelevel < 1.) then (
+					          let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
+									    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+								    let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
+									    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+								    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+								    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+								    if (abs(a-b) <= abs(c-d)) then (
+								      let e2from = min a b in
+								      let e2to = max a b in
+								      if (efrom <= e2from) then (
+								        if (eto >= e2to) then (
+								          need_down_step := false;
+								        )
+								      )
+								    )
+					        )
+				        | _ -> ()
+		        ) edges3;
+		        Printf.printf "%d->%d %b\n" efrom eto !need_down_step;
+		        if (!need_down_step) then (
+		          e.gelevel <- e.gelevel -. 1.;
+		        )
+		      )
+				| _ -> ()
+		) edges3;
+		
+(*		Edges2.iter ( *)
+(*			fun e ->*)
+(*			match e with*)
+(*			  Group_edge e ->*)
+(*					if (e.gelevel < 1.) then ( *)
+(*						e.gelevel <- 1.*)
+(*					);*)
+(*					(* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)*)
+(*				| _ -> ()*)
+(*		) edges2;*)
+		
+(*		Edges2.iter ( *)
+(*			fun e ->*)
+(*			match e with*)
+(*			  Group_edge e ->*)
+(*						e.gelevel <- e.gelevel-.1.;*)
+(*					(* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)*)
+(*				| _ -> ()*)
+(*		) edges2;*)
 
 		(* point de départ minimum des arcs *)
 		let min_height = ref 0. in

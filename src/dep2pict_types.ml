@@ -263,6 +263,35 @@ module Edges2 = Set.Make (struct
 				if (abs (efrom-eto)) > (abs (e2from-e2to)) then 1 else -1
 end)
 
+module Edges3 = Set.Make (struct
+	type t = edge
+	
+	let compare a b = 
+		match a,b with
+			| Word_edge w1, Word_edge w2 -> 
+					if (abs (truncate (w1.wex1-.w1.wex4))) > (abs (truncate (w2.wex1-.w2.wex4))) then -1 else 1
+			| Word_edge w1, Group_edge g2 ->
+					if (abs (truncate (w1.wex1-.w1.wex4))) > (abs (truncate (g2.gex1-.g2.gex4))) then -1 else 1
+			| Group_edge g1, Word_edge w2 ->
+					if (abs (truncate (g1.gex1-.g1.gex4))) > (abs (truncate (w2.wex1-.w2.wex4))) then -1 else 1
+			| Group_edge g1, Group_edge g2 ->
+			
+				let nodeA = try	get_word g1.gefrom_node !graph.nodes
+					with Not_found -> get_group g1.gefrom_node !graph.nodes in
+				let nodeB = try	get_word g1.geto_node !graph.nodes
+					with Not_found -> get_group g1.geto_node !graph.nodes in
+				let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+				let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+				
+				let nodeA = try	get_word g2.gefrom_node !graph.nodes
+					with Not_found -> get_group g2.gefrom_node !graph.nodes in
+				let nodeB = try	get_word g2.geto_node !graph.nodes
+					with Not_found ->  get_group g2.geto_node !graph.nodes in
+				let e2from = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+				let e2to = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+				if (abs (efrom-eto)) > (abs (e2from-e2to)) then -1 else 1
+end)
+
 let tranform_edges_to_edges2 g = 
 	let edges2 = ref Edges2.empty in
 	Edges.iter ( fun e ->
@@ -270,6 +299,14 @@ let tranform_edges_to_edges2 g =
 	) g.edges;
 	graph := g;
 	!edges2
+
+let tranform_edges_to_edges3 g = 
+	let edges3 = ref Edges3.empty in
+	Edges.iter ( fun e ->
+		edges3 := Edges3.add e !edges3
+	) g.edges;
+	graph := g;
+	!edges3
 
 module StringMap = Map.Make (String)
 
