@@ -863,7 +863,7 @@ module Dep2pict =
 													if (_1<=_2 && _3<=_4) then
 														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
-												  Printf.printf "ici";
+												  (* Printf.printf "ici"; *)
 													let _1 = eto
 													and _2 = e2to
 													and _3 = e2from
@@ -880,7 +880,7 @@ module Dep2pict =
 									| _ -> ()
 							) edges2;
 						);
-					Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel
+					(* Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel *)
 		) edges2;
 		
 		Edges2.iter ( 
