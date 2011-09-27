@@ -1010,7 +1010,7 @@ module Dep2pict =
 					        )
 				        | _ -> ()
 		        ) edges3;
-		        Printf.printf "%d->%d %b\n" efrom eto !need_down_step;
+		        (* Printf.printf "%d->%d %b\n" efrom eto !need_down_step; *)
 		        if (!need_down_step) then (
 		          e.gelevel <- e.gelevel -. 1.;
 		        )
