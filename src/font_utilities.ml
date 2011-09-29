@@ -7,7 +7,11 @@ module Font_utilities = struct
 	let get_text_dimension ?(bold=false) ?(italic=false) fontname size text  = 
 	
 		if (text="") then ( 
-			(0.,0.,0.)
+			Cairo.set_font_size t (float_of_int size) ;
+			let ext = Cairo.text_extents t " " in
+			let ext2 = Cairo.font_extents t in
+			let res = (0.,ext2.Cairo.ascent,ext2.Cairo.descent) in
+			res
 		) else (
 			if (bold && italic) then (
 				Cairo.select_font_face t fontname Cairo.FONT_SLANT_ITALIC Cairo.FONT_WEIGHT_BOLD ;
