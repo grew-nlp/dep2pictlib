@@ -7,4 +7,4 @@ Installed-Size: @SIZE@
 Depends: ocaml (>=3.11), libcairo-ocaml-dev, libxml-light-ocaml-dev, menhir, libcaml-log (=@libcaml-log-VERSION@)
 Suggests: libc6, librsvg2-bin
 Maintainer: Paul MASSON <paul.masson@inria.fr>
-Description: Libdep2pict is an ocaml libray to draw dependencies structure in various output formats.
+Description: Libdep2pict is an ocaml libray to draw dependency structures in various output formats.
