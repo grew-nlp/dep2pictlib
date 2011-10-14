@@ -844,32 +844,46 @@ module Dep2pict =
 													and _2 = e2from
 													and _3 = e2to
 													and _4 = eto in
-													if (_1<=_2 && _3<=_4) then
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
+													if (_1<=_2 && _3<=_4) then (
+														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+														e.gelabel <- "ICI1";
+(*														Printf.printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+													)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
+(*												Printf.printf "ARG!!\n%!";*)
+(*												Printf.printf "%d -> %d\n%!" e.gefrom_node e.geto_node;*)
+(*												Printf.printf "%d -> %d\n%!" e2.gefrom_node e2.geto_node;*)
 													let _1 = efrom
 													and _2 = e2to
 													and _3 = e2from
 													and _4 = eto in
-													if (_1<=_2 && _3<=_4) then
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
+(*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+													if (_1<=_2 && _3<=_4) then (
+														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+(*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+												  )
 												)
-											) else if (efrom > eto) then ( (* premier arc <- *)
+											) else if (efrom >= eto) then ( (* premier arc <- *)
 												if (e2from < e2to) then ( (* deuxieme arc -> *)
 													let _1 = eto
 													and _2 = e2from
 													and _3 = e2to
 													and _4 = efrom in
-													if (_1<=_2 && _3<=_4) then
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
+													if (_1<=_2 && _3<=_4) then (
+														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+(*														Printf.printf "ICI3 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+													)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
-												  (* Printf.printf "ici"; *)
+(*												  (* Printf.printf "ici"; *)*)
 													let _1 = eto
 													and _2 = e2to
 													and _3 = e2from
 													and _4 = efrom in
-													if (_1<=_2 && _3<=_4) then
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.)
+													if (_1<=_2 && _3<=_4) then (
+														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+(*														Printf.printf "ICI4 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+														e.gelabel <- "ICI4";
+													)
 												)
 											);
                       if (e.gelevel < 1.) then (
@@ -897,7 +911,10 @@ module Dep2pict =
 					Edges2.iter (fun e2 ->
 						match e2 with 
 							| Group_edge e2 ->
-								if (e2.geindex != e.geindex) then ( 									
+								if (e2.geindex != e.geindex) then ( 						
+(*								Printf.printf "OUF!!\n";			*)
+(*												Printf.printf "%d -> %d\n%!" e.gefrom_node e.geto_node;*)
+(*												Printf.printf "%d -> %d\n%!" e2.gefrom_node e2.geto_node;*)
 									(* calcul des niveaux pour les arcs croisés *)
 									let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
 										with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
@@ -905,21 +922,33 @@ module Dep2pict =
 										with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
 									let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
 									let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+									
+(*									Printf.printf "a,b = %d,%d\n" a b;*)
+(*									Printf.printf "c,d = %d,%d\n" c d;*)
+(*									Printf.printf "%f\n%!" e.gelevel;*)
+(*									Printf.printf "%f\n%!" e2.gelevel;*)
+									
 									if (c < d) then ( (* premier arc -> *)
+(*									  Printf.printf "premier arc ->\n";*)
 										if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
 											e.gelevel <- e2.gelevel +.1.;
 											incr level;
+(*											Printf.printf "ICI96\n";*)
 										) else if (b > c && b < d && (a > d || a < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
 											e.gelevel <- e2.gelevel +.1.;
 											incr level;
+(*											Printf.printf "ICI97\n";*)
 										)
 									) else ( (* premier arc <- *)
+(*									  Printf.printf "premier arc <-\n";*)
 										if (a < c && a > d && (b < d || b > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
 											e.gelevel <- e2.gelevel +.1.;
 											incr level;
+(*											Printf.printf "ICI99\n";*)
 										) else if (b < c && b > d && (a < d || a > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
 											e.gelevel <- e2.gelevel +.1.;
 											incr level;
+(*											Printf.printf "ICI98\n";*)
 										)
 									);
 								)
@@ -1010,8 +1039,35 @@ module Dep2pict =
 					        )
 				        | _ -> ()
 		        ) edges3;
-		        (* Printf.printf "%d->%d %b\n" efrom eto !need_down_step; *)
-		        if (!need_down_step) then (
+		        Edges3.iter ( 
+			        fun e2 ->
+			        match e2 with
+			          Group_edge e2 ->
+					        if (e2.geindex != e.geindex) then (
+					          let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
+									    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+								    let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
+									    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+								    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+								    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+								    if (c < d) then ( (* premier arc -> *)
+										  if (a > c && a < d && (b > d || b < c)) then ( 
+							          need_down_step :=false;
+								      ) else if (b > c && b < d && (a > d || a < c)) then ( 
+							          need_down_step := false;
+							        )
+										) else ( (* premier arc <- *)
+										  if (a < c && a > d && (b < d || b > c)) then ( 
+							            need_down_step := false;
+										  ) else if (b < c && b > d && (a < d || a > c)) then ( 
+							            need_down_step := false;
+										  )
+									  );
+									 )
+				        | _ -> ()
+		        ) edges3;
+(*		         Printf.printf "%d->%d %b\n" efrom eto !need_down_step; *)
+		        if (!need_down_step) then ( 
 		          e.gelevel <- e.gelevel -. 1.;
 		        )
 		      )
