@@ -846,7 +846,7 @@ module Dep2pict =
 													and _4 = eto in
 													if (_1<=_2 && _3<=_4) then (
 														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
-														e.gelabel <- "ICI1";
+														(* e.gelabel <- "ICI1"; *)
 (*														Printf.printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 													)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
@@ -882,7 +882,7 @@ module Dep2pict =
 													if (_1<=_2 && _3<=_4) then (
 														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
 (*														Printf.printf "ICI4 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-														e.gelabel <- "ICI4";
+														(* e.gelabel <- "ICI4"; *)
 													)
 												)
 											);
