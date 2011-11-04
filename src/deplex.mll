@@ -13,7 +13,12 @@ let value = [^'\t''\n'' '';''\"''=''{''}''['']''.']+
 let word = [^'\t''\n''>''"''{''}']+
 
 rule string_lex target = parse
-	| "\\" 		{ Dep2pict_global.escaped := not !Dep2pict_global.escaped; Dep2pict_global.tmp_string := !Dep2pict_global.tmp_string^"\\"; string_lex target lexbuf }
+	| '\\' 		{ 
+                            if !Dep2pict_global.escaped 
+                            then (Dep2pict_global.tmp_string := !Dep2pict_global.tmp_string^"\\");
+                            Dep2pict_global.escaped := not !Dep2pict_global.escaped; 
+                            string_lex target lexbuf
+                        }
 	| '\n' 		{ incr Dep2pict_global.line; Lexing.new_line lexbuf; Dep2pict_global.tmp_string := !Dep2pict_global.tmp_string^"\n"; string_lex target lexbuf }
 	| '\"' 		{ if !Dep2pict_global.escaped then (Dep2pict_global.tmp_string := !Dep2pict_global.tmp_string^"\"";  Dep2pict_global.escaped := false; string_lex target lexbuf) else ( QUOTED_STRING(!Dep2pict_global.tmp_string) ) }
 	| _ as c 	{ Dep2pict_global.escaped := false; Dep2pict_global.tmp_string := !Dep2pict_global.tmp_string^(Printf.sprintf "%c" c); string_lex target lexbuf }

@@ -19,28 +19,27 @@ let transform_float strf =
  @return une chaine de caracteres représentant le contenu du fichier lu
  *)
 let readFile path =
-    (*Receveur qui contiendra le texte du fichier*)
-    let text =
-    (*Le descripteur pointant sur le fichier*)
     let file = open_in path in
-    (*Récupère la taille du fichie pour fixer plus tard la taille du buffer*)
+    (* Récupère la taille du fichie pour fixer plus tard la taille de la sortie *)
     let fileSize = in_channel_length file in
-    (*Initialisation du buffer à la taille du fichier*)
-    let buffer = String.create fileSize in
-    really_input file buffer 0 fileSize;
-    (*Le buffer a récupérer le texte du fichier, on peut fermer le descripteur*)
+
+    let output_string = String.create fileSize in
+    really_input file output_string 0 fileSize;
     close_in file;
-    (*On transfert le contenu du buffer dans le receveur*)
-    buffer in text;;
-    
-(**
- Détermine le maximum entre deuxs valeurs
- @param a la premiere valeur
- @param b la deuxieme valeur
- @return le maximum entre a et b
- *)
-let max a b = if (a>b) then a else b;;
-   let min a b = if (a>b) then b else a;;
+    output_string
+
+let read_lines file =
+  let ch = open_in file in
+  let res = ref [] in
+  try
+    while true do
+      let next = input_line ch in 
+      if next = "" 
+      then ()
+      else res := next :: !res
+    done; assert false
+  with End_of_file -> close_in ch; List.rev !res
+
    
 let abs_f f = if (f>0.) then f else -1.*.f
 

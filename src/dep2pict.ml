@@ -1,3 +1,5 @@
+open Printf
+open Log
 (** 
  Module principal de la librairie
  *)
@@ -10,16 +12,55 @@ open Dep2pict_xmlparser;;
 
 at_exit (Font_utilities.remove_tmp_file)
 
-module Dep2pict =
-	struct
+module Dep2pict = struct
 	
-	exception Parse_error of ((int*string) list)
-	exception Cant_find_index_for_edge of string
-	exception Loop_in_dep of string
-	exception Unknown_index of string
-	exception Rsvg_unavailable
-	exception Rsvg_convert_unavailable
-	exception Id_already_in_use_ of string
+  exception Parse_error of ((int*string) list)
+  exception Cant_find_index_for_edge of string
+  exception Loop_in_dep of string
+  exception Unknown_index of string
+  exception Rsvg_unavailable
+  exception Rsvg_convert_unavailable
+  exception Id_already_in_use_ of string
+      
+      
+(* ----------------------------------------------------------------------------- *)
+
+  let from_conll input_file = 
+    let lines = Dep2pict_utils.read_lines input_file in
+    let buff = Buffer.create 32 in
+    Printf.bprintf buff "[GRAPH] {scale=200; edge_label_size=8}\n";
+
+    Printf.bprintf buff "[WORDS] {\n";
+    List.iter 
+      (fun line -> match Str.split (Str.regexp "\t") line with
+      | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
+          let subword = sprintf "%s:C:blue#%s:C:green%s"
+              (if lemma = "\"" then "\\\"" else lemma)
+              pos2
+              (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in
+          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
+            num
+            (if phon = "\"" then "\\\"" else phon)
+            subword
+            (if dep_lab="ROOT" then "; bold" else "")
+      | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+              
+      ) lines;
+    Printf.bprintf buff "}\n";
+
+    Printf.bprintf buff "[EDGES] {\n";
+    List.iter 
+      (fun line -> match Str.split (Str.regexp "\t") line with
+      | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] -> 
+          if gov <> "0" 
+          then Printf.bprintf buff "  N_%s -> N_%s { label=\"%s\"}\n" gov num dep_lab
+      | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+      ) lines;
+    Printf.bprintf buff "}\n";
+
+    Buffer.contents buff 
+    
+(* ----------------------------------------------------------------------------- *)
 
 
 	let first_level_top_to_add = ref 0.
@@ -35,12 +76,12 @@ module Dep2pict =
 					let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
 					List.iter ( fun s ->
 						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
-						max_width := Dep2pict_utils.max !max_width w;
+						max_width := max !max_width w;
 					) splitted;
 					List.iter ( fun s ->
 						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
 (*						Printf.printf "%s -> %f\n%!" s w;*)
-						max_width := Dep2pict_utils.max !max_width w;
+						max_width := max !max_width w;
 					) splitted2;
 					let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
 (*					let (w2,h2,d2) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in*)
@@ -76,8 +117,8 @@ module Dep2pict =
 					
 					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
 					let splitted = Str.split (Str.regexp "#") word.text in
-					max_height := Dep2pict_utils.max !max_height (float_of_int (List.length splitted) *. (h+.2.));
-					trans_y := Dep2pict_utils.max !trans_y h;
+					max_height := max !max_height (float_of_int (List.length splitted) *. (h+.2.));
+					trans_y := max !trans_y h;
 					
 					let top = (float_of_int (List.length splitted) *. (h+.2.)) in
 					
@@ -86,10 +127,10 @@ module Dep2pict =
 (*						Printf.printf "%s\n%!" word.original_subword;*)
 						let splitted = Str.split (Str.regexp "#") word.original_subword in
 						let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
-						max_height := Dep2pict_utils.max !max_height (top +. hght +. d);
+						max_height := max !max_height (top +. hght +. d);
 					)
 				| Group g -> 
-					max_width := Dep2pict_utils.max !max_width (g.gx+.g.gwidth+.20.);
+					max_width := max !max_width (g.gx+.g.gwidth+.20.);
 					if (g.gx < 0.) then (
 						max_width := !max_width +. abs_f(g.gx);
 						trans_x := !trans_x +. abs_f(g.gx) +.1.;
@@ -97,10 +138,10 @@ module Dep2pict =
 					if (g.gsubword <> "" && !first_subword2) then (
 						first_subword2 := false;
 						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
-						max_height2 := Dep2pict_utils.max !max_height2 (h +. d +. 5.);
+						max_height2 := max !max_height2 (h +. d +. 5.);
 					);
 					if (g.gsubword = "") then (
-						max_height2 := Dep2pict_utils.max !max_height2 (7.);
+						max_height2 := max !max_height2 (7.);
 					);
 		) graph.nodes;
 		
@@ -114,7 +155,7 @@ module Dep2pict =
 				| Word_edge e -> 
 					if (e.wetop) then (
 						let old = !max_level in
-						max_level := Dep2pict_utils.max !max_level e.welevel;
+						max_level := max !max_level e.welevel;
 						if (old != !max_level) then (
 							edge_label := e.welabel;
 							y_max := (-1.*.e.wey2) -. (-1.*.e.wey1);
@@ -137,7 +178,7 @@ module Dep2pict =
 				| Word_edge e -> ()					
 				| Group_edge e -> 
 					let old = !max_level in
-					max_level := Dep2pict_utils.max !max_level e.gelevel;
+					max_level := max !max_level e.gelevel;
 					if (old != !max_level) then (
 						edge_label := e.gelabel;
 						y_max := e.gey2-.(!max_height-. !trans_y);
@@ -190,10 +231,10 @@ module Dep2pict =
 								if (word.subword <> "") then ( 
 									let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
 									let splitted2 = Str.split (Str.regexp "#") word.original_subword in
-									top := Dep2pict_utils.max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
-									max_height := Dep2pict_utils.max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
+									top := max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
+									max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
 								) else ( 
-									max_height := Dep2pict_utils.max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.);
+									max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.);
 								)
 							| _ -> failwith "Error"
 					) local_nodes;
@@ -225,7 +266,7 @@ module Dep2pict =
 						
 						let y = snd_pt_y -. hsup in
 						
-						first_level_top_to_add := Dep2pict_utils.max !first_level_top_to_add hsup;
+						first_level_top_to_add := max !first_level_top_to_add hsup;
 						
 						if (g.gsubword<>"") then (
 						res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s,%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor  g.gbackground
@@ -460,14 +501,14 @@ module Dep2pict =
 												and _3 = e2.weto_node
 												and _4 = e.weto_node in
 												if (_1<=_2 && _3<=_4) then
-													e.welevel <- Dep2pict_utils.max e.welevel (e2.welevel+.1.)
+													e.welevel <- max e.welevel (e2.welevel+.1.)
 											) else if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
 												let _1 = e.wefrom_node
 												and _2 = e2.weto_node
 												and _3 = e2.wefrom_node
 												and _4 = e.weto_node in
 												if (_1<=_2 && _3<=_4) then
-													e.welevel <- Dep2pict_utils.max e.welevel (e2.welevel+.1.)
+													e.welevel <- max e.welevel (e2.welevel+.1.)
 											)
 										) else if (e.wefrom_node > e.weto_node) then ( (* premier arc <- *)
 											if (e2.wefrom_node < e2.weto_node) then ( (* deuxieme arc -> *)
@@ -476,14 +517,14 @@ module Dep2pict =
 												and _3 = e2.weto_node
 												and _4 = e.wefrom_node in
 												if (_1<=_2 && _3<=_4) then
-													e.welevel <- Dep2pict_utils.max e.welevel (e2.welevel+.1.)
+													e.welevel <- max e.welevel (e2.welevel+.1.)
 											) else if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
 												let _1 = e.weto_node
 												and _2 = e2.weto_node
 												and _3 = e2.wefrom_node
 												and _4 = e.wefrom_node in
 												if (_1<=_2 && _3<=_4) then
-													e.welevel <- Dep2pict_utils.max e.welevel (e2.welevel+.1.)
+													e.welevel <- max e.welevel (e2.welevel+.1.)
 											)
 										);
 										if (e.welevel < 1.) then (
@@ -709,13 +750,13 @@ module Dep2pict =
 							res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
 							!res
 							( if (e.welabel_align==0) then (
-								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(Dep2pict_utils.min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
+								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
 							) else if (e.welabel_align==1) then (
 								(transform_float e.wex3)
 							) else if (e.welabel_align== 2) then (
 								(transform_float e.wex1)
 							) else (
-								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(Dep2pict_utils.min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
+								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
 							))
 							(transform_float (e.wey2-.2.))
 							e.weforecolor
@@ -845,7 +886,7 @@ module Dep2pict =
 													and _3 = e2to
 													and _4 = eto in
 													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
 														(* e.gelabel <- "ICI1"; *)
 (*														Printf.printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 													)
@@ -859,7 +900,7 @@ module Dep2pict =
 													and _4 = eto in
 (*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
 (*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 												  )
 												)
@@ -870,7 +911,7 @@ module Dep2pict =
 													and _3 = e2to
 													and _4 = efrom in
 													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
 (*														Printf.printf "ICI3 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 													)
 												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
@@ -880,7 +921,7 @@ module Dep2pict =
 													and _3 = e2from
 													and _4 = efrom in
 													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- Dep2pict_utils.max e.gelevel (e2.gelevel+.1.);
+														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
 (*														Printf.printf "ICI4 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
 														(* e.gelabel <- "ICI4"; *)
 													)
@@ -1102,15 +1143,15 @@ module Dep2pict =
 					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
 					let splitted = Str.split (Str.regexp "#") word.original_subword in
 					if (List.length splitted > 1) then (
-						min_height := Dep2pict_utils.max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.);					
+						min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.);					
 					) else (
-						min_height := Dep2pict_utils.max !min_height (word.wy+.h+.10.);
+						min_height := max !min_height (word.wy+.h+.10.);
 					)
 				) else (
-					min_height := Dep2pict_utils.max !min_height (word.wy+.10.);
+					min_height := max !min_height (word.wy+.10.);
 (*		Printf.printf "%f\n%!" !min_height;*)
 				)
-			| Group g -> min_height := Dep2pict_utils.max !min_height (g.gy+.10.);
+			| Group g -> min_height := max !min_height (g.gy+.10.);
 		) graph.nodes;
 		min_height := !min_height -. 5.;
 (*		Printf.printf "%f\n%!" !min_height;*)
@@ -1474,13 +1515,13 @@ module Dep2pict =
 							res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
 							!res
 							( if (e.gelabel_align==0) then (
-								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(Dep2pict_utils.min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
+								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
 							) else if (e.gelabel_align==1) then (
 								(transform_float e.gex3)
 							) else if (e.gelabel_align== 2) then (
 								(transform_float e.gex1)
 							) else (
-								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(Dep2pict_utils.min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
+								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
 							))
 							(transform_float (e.gey2+.h+.8.))
 							e.geforecolor
@@ -1551,132 +1592,126 @@ module Dep2pict =
 	(** TO SVG                                 *)
 	(*******************************************)
 	
-	let fromXmlFileToSvgFile input output n = 
-		try
-			Dep2pict_global.reinit ();
-			let xml_string = Dep2pict_utils.readFile input in 
-			let graph = Dep2pict_Xml_Parser.parse xml_string n in
-			nodes_placement graph;
-			let (svg,width,height) = graph_to_svg graph in
-			let out = open_out output in
-			output_string out svg;
-			close_out out;
-			(width,height)
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-	
-	
-	let fromDepFileToSvgFile input output = 
-		try
-			Dep2pict_global.reinit ();
-			let dep_string = Dep2pict_utils.readFile input in 
-			let graph = proceed dep_string in
-			let (svg,width,height) = graph_to_svg graph in
-			let out = open_out output in
-			output_string out svg;
-			close_out out;
-			(width,height)
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-		
-	let fromXmlFileToSvgString input n = 
-		try
-			Dep2pict_global.reinit ();
-			let xml_string = Dep2pict_utils.readFile input in 
-			let graph = Dep2pict_Xml_Parser.parse xml_string n in
-			nodes_placement graph;
-			let (svg,width,height) = graph_to_svg graph in
-			svg
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-		
-		
-	let fromDepFileToSvgString input =
-		try
-			Dep2pict_global.reinit ();
-			let dep_string = Dep2pict_utils.readFile input in 
-			let graph = proceed dep_string in
-			let (svg,width,height) = graph_to_svg graph in
-			svg
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
+          let handle svg_fct = 
+            try svg_fct () with
+            | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
+	    | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
+	    | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
+	    | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
+     
 
-	let fromXmlStringToSvgFile input output n = 
-		try
-			Dep2pict_global.reinit ();
-			let graph = Dep2pict_Xml_Parser.parse input n in
-			nodes_placement graph;
-			let (svg,width,height) = graph_to_svg graph in
-			let out = open_out output in
-			output_string out svg;
-			close_out out;
-			(width,height)
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
+	  let fromXmlFileToSvgFile input output n = 
+	    handle 
+              (fun () ->
+	        Dep2pict_global.reinit ();
+	        let xml_string = Dep2pict_utils.readFile input in 
+	        let graph = Dep2pict_Xml_Parser.parse xml_string n in
+	        nodes_placement graph;
+	        let (svg,width,height) = graph_to_svg graph in
+	        let out = open_out output in
+	        output_string out svg;
+	        close_out out;
+	        (width,height)
+              )
 
-	let fromDepStringToSvgFile input output = 
-		try
-			Dep2pict_global.reinit ();
-			let dep_string = input in 
-			let graph = proceed dep_string in
-			let (svg,width,height) = graph_to_svg graph in
-			let out = open_out output in
-			output_string out svg;
-			close_out out;
-			(width,height)
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-			
-	let fromXmlStringToSvgString input output n = 
-		try
-			Dep2pict_global.reinit ();
-			let graph = Dep2pict_Xml_Parser.parse input n in
-			nodes_placement graph;
-			let (svg,width,height) = graph_to_svg graph in
-			svg
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-			
-	let fromDepStringToSvgString input =
-		try
-			Dep2pict_global.reinit ();
-			let dep_string = input in 
-			let graph = proceed dep_string in
-			let (svg,width,height) = graph_to_svg graph in
-			svg
-		with 
-			| Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-			| Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-			| Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-			| Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
+	  let fromDepFileToSvgFile input output = 
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let dep_string = Dep2pict_utils.readFile input in 
+		let graph = proceed dep_string in
+		let (svg,width,height) = graph_to_svg graph in
+		let out = open_out output in
+		output_string out svg;
+		close_out out;
+		(width,height)
+              )	
+	      
+	  let fromXmlFileToSvgString input n = 
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let xml_string = Dep2pict_utils.readFile input in 
+		let graph = Dep2pict_Xml_Parser.parse xml_string n in
+		nodes_placement graph;
+		let (svg,width,height) = graph_to_svg graph in
+		svg
+              )	
+	      
+	      
+	  let fromDepFileToSvgString input =
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let dep_string = Dep2pict_utils.readFile input in 
+		let graph = proceed dep_string in
+		let (svg,width,height) = graph_to_svg graph in
+		svg
+              )	
 
+	  let fromXmlStringToSvgFile input output n = 
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let graph = Dep2pict_Xml_Parser.parse input n in
+		nodes_placement graph;
+		let (svg,width,height) = graph_to_svg graph in
+		let out = open_out output in
+		output_string out svg;
+		close_out out;
+		(width,height)
+              )	
+	  let fromDepStringToSvgFile input output = 
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let dep_string = input in 
+		let graph = proceed dep_string in
+		let (svg,width,height) = graph_to_svg graph in
+		let out = open_out output in
+		output_string out svg;
+		close_out out;
+		(width,height)
+              )	
+	      
+	  let fromXmlStringToSvgString input output n = 
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let graph = Dep2pict_Xml_Parser.parse input n in
+		nodes_placement graph;
+		let (svg,width,height) = graph_to_svg graph in
+		svg
+              )	
+	      
+	  let fromDepStringToSvgString input =
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let dep_string = input in 
+		let graph = proceed dep_string in
+		let (svg,width,height) = graph_to_svg graph in
+		svg
+              )	
+
+          let fromConllFileToSvgFile input output =
+	    handle 
+              (fun () ->
+		Dep2pict_global.reinit ();
+		let dep_string = from_conll input in 
+		let graph = proceed dep_string in
+		let (svg,width,height) = graph_to_svg graph in
+		let out = open_out output in
+		output_string out svg;
+		close_out out;
+		(width,height)
+              )	
 
 
 	(*******************************************)
 	(** TO PNG                                 *)
 	(*******************************************)
-	
+
 	let fromXmlFileToPng input output n = 
 		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
 		let (width,height) = fromXmlFileToSvgFile input tmp_name n in
@@ -1712,7 +1747,16 @@ module Dep2pict =
 			let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
 			(width,height)
 		with err -> raise Rsvg_unavailable
-		
+
+	let fromConllFileToPng input output = 
+	  let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+	  let (width,height) = fromConllFileToSvgFile input tmp_name in
+	  close_out tmp_channel;
+	  try 
+	    let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
+	    (width,height)
+	  with err -> raise Rsvg_unavailable
+	
 		
 	(*******************************************)
 	(** TO PDF                                 *)
@@ -1755,6 +1799,14 @@ module Dep2pict =
 			(width,height)
 		with err -> raise Rsvg_convert_unavailable
 
+	let fromConllFileToPdf input output =
+	        let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+		let (width,height) = fromConllFileToSvgFile input tmp_name in
+		close_out tmp_channel;
+		try
+			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+			(width,height)
+		with err -> raise Rsvg_convert_unavailable
 
 
 end;;
