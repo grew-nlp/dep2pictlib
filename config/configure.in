@@ -39,11 +39,6 @@ if test "$config" = yes ; then
 		AC_MSG_ERROR(Cannot find ocamlyacc)
 	fi
 
-	AC_PATH_PROG(RSVG,rsvg,no)
-	if test "$RSVG" = no ; then
-		AC_MSG_WARN(Cannot find rsvg)
-	fi
-
 	AC_PATH_PROG(RSVG_CONVERT,rsvg-convert,no)
 	if test "$RSVG_CONVERT" = no ; then
 		AC_MSG_ERROR(Cannot find rsvg-convert)
@@ -132,7 +127,6 @@ if test "$config" = yes ; then
 	AC_SUBST(OCAMLYACC)
 	AC_SUBST(OCAMLLEX)
 	AC_SUBST(OCAMLFIND)
-	AC_SUBST(RSVG)
 	AC_SUBST(RSVG_CONVERT)
 	AC_SUBST(CAIROLIB)
 	AC_SUBST(DEBUG)

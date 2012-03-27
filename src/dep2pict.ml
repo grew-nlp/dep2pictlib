@@ -1720,52 +1720,41 @@ let svg_escape text =
 	(** TO PNG                                 *)
 	(*******************************************)
 
-	let fromXmlFileToPng input output n = 
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromXmlFileToSvgFile input tmp_name n in
-		close_out tmp_channel;
-		try 
-			let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
-			(width,height)
-		with err -> raise Rsvg_unavailable
+  let svg_to_png svg png =
+    let command = Printf.sprintf "rsvg-convert -f png -o %s %s" png svg in
+    try ignore (Sys.command command)
+    with _ -> Log.fcritical "[Dep2pict] BUG: fails to execute command \"%s\"" command
 	
-	let fromDepFileToPng input output =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromDepFileToSvgFile input tmp_name in
-		close_out tmp_channel;
-		try 
-			let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
-			(width,height)
-		with err -> raise Rsvg_unavailable
-		
-	let fromXmlStringToPng input output n = 
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromXmlStringToSvgFile input tmp_name n in
-		close_out tmp_channel;
-		try 
-			let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
-			(width,height)
-		with err -> raise Rsvg_unavailable	
-	
-	let fromDepStringToPng input output =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromDepStringToSvgFile input tmp_name in
-		close_out tmp_channel;
-		try 
-			let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
-			(width,height)
-		with err -> raise Rsvg_unavailable
+  let fromXmlFileToPng input output n =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    let (width,height) = fromXmlFileToSvgFile input tmp_name n in
+    svg_to_png tmp_name output;
+    (width,height)
 
-	let fromConllFileToPng input output = 
-	  let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-	  let (width,height) = fromConllFileToSvgFile input tmp_name in
-	  close_out tmp_channel;
-	  try 
-	    let _ = Sys.command ("rsvg "^tmp_name^" "^output) in
-	    (width,height)
-	  with err -> raise Rsvg_unavailable
-	
-		
+  let fromDepFileToPng input output =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    let (width,height) = fromDepFileToSvgFile input tmp_name in
+    svg_to_png tmp_name output;
+    (width,height)
+
+  let fromXmlStringToPng input output n =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    let (width,height) = fromXmlStringToSvgFile input tmp_name n in
+    svg_to_png tmp_name output;
+    (width,height)
+
+  let fromDepStringToPng input output =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    let (width,height) = fromDepStringToSvgFile input tmp_name in
+    svg_to_png tmp_name output;
+    (width,height)
+
+  let fromConllFileToPng input output =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    let (width,height) = fromConllFileToSvgFile input tmp_name in
+    svg_to_png tmp_name output;
+    (width,height)
+
 	(*******************************************)
 	(** TO PDF                                 *)
 	(*******************************************)
@@ -1803,7 +1792,7 @@ let svg_escape text =
 		let (width,height) = fromDepStringToSvgFile input tmp_name in
 		close_out tmp_channel;
 		try
-			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+		  let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
 			(width,height)
 		with err -> raise Rsvg_convert_unavailable
 

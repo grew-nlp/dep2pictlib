@@ -1,4 +1,4 @@
-VERSION = 2.7.3
+VERSION = 2.7.4
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -27,7 +27,6 @@ OCAMLLIB = @OCAMLLIB@
 OCAMLYACC = @OCAMLYACC@
 OCAMLLEX = @OCAMLLEX@
 OCAMLFIND = @OCAMLFIND@
-RSVG = @RSVG@
 RSVG_CONVERT = @RSVG_CONVERT@
 CAIROLIB = @CAIROLIB@
 
@@ -57,7 +56,6 @@ infos:
 	@echo "OCAMLYACC            -> " $(OCAMLYACC)
 	@echo "OCAMLLEX             -> " $(OCAMLLEX)
 	@echo "OCAMLFIND            -> " $(OCAMLFIND)
-	@echo "RSVG                 -> " $(RSVG)
 	@echo "RSVG_CONVERT         -> " $(RSVG_CONVERT)
 	@echo "CAIROLIB             -> " $(CAIROLIB)
 	@echo ""
