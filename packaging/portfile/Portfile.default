@@ -29,6 +29,7 @@ depends_lib         port:ocaml \
                     port:libcaml-cairo-ocaml \
                     port:xml-light \
                     port:ocaml-menhir \
+                    port:libcaml-ansiterminal \
                     port:libcaml-log
                    
 use_parallel_build  no
