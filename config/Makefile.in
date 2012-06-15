@@ -1,4 +1,4 @@
-VERSION = 2.7.4
+VERSION = 2.7.5
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -23,17 +23,25 @@ CAIRO_DIR = @CAIRO_INCLUDE@
 CAIRO_BYTE = $(CAIRO_DIR) cairo.cma
 CAIRO_OPT = $(CAIRO_DIR) cairo.cmxa
 
+OCAMLC = @OCAMLC@
+OCAMLOPT = @OCAMLOPT@
 OCAMLLIB = @OCAMLLIB@
 OCAMLYACC = @OCAMLYACC@
 OCAMLLEX = @OCAMLLEX@
 OCAMLFIND = @OCAMLFIND@
+MENHIR = @MENHIR@
 RSVG_CONVERT = @RSVG_CONVERT@
-CAIROLIB = @CAIROLIB@
 
 DEBUG = @DEBUG@
 WARNING = @WARNING@
 MESSAGE = @MESSAGE@
 INFO = @INFO@
+
+cleanup:
+	rm -rf *.cmo *.cmx *.cmi *.annot *.o *.*~
+
+purge:
+	rm -rf Makefile
 
 infos:
 	@echo ""
@@ -44,10 +52,10 @@ infos:
 	@echo "data install dir     -> " $(DATA_DIR)
 	@echo "doc install dir      -> " $(DOC_DIR)
 	@echo ""
-	@echo "xml-light            -> " $(XML_LIGHT_OPT)
-	@echo "ansiterminal         -> " $(ANSITERMINAL_OPT)
-	@echo "log                  -> " $(LOG_OPT)
-	@echo "cairo                -> " $(CAIRO_OPT)
+	@echo "xml-light            -> " $(XML_LIGHT_DIR)
+	@echo "ansiterminal         -> " $(ANSITERMINAL_DIR)
+	@echo "log                  -> " $(LOG_DIR)
+	@echo "cairo                -> " $(CAIRO_DIR)
 	@echo ""
 	@echo "byte compil flags    -> " $(BYTE_FLAGS)
 	@echo "native compil flags  -> " $(OPT_FLAGS)
@@ -55,9 +63,9 @@ infos:
 	@echo "OCAMLLIB             -> " $(OCAMLLIB)
 	@echo "OCAMLYACC            -> " $(OCAMLYACC)
 	@echo "OCAMLLEX             -> " $(OCAMLLEX)
+	@echo "MENHIR               -> " $(MENHIR)
 	@echo "OCAMLFIND            -> " $(OCAMLFIND)
 	@echo "RSVG_CONVERT         -> " $(RSVG_CONVERT)
-	@echo "CAIROLIB             -> " $(CAIROLIB)
 	@echo ""
 	@echo "DEBUG                -> " $(DEBUG)
 	@echo "WARNING              -> " $(WARNING)

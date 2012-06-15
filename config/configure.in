@@ -17,8 +17,15 @@ if test "$config" = yes ; then
 	# Checks for programs.
 	AC_CHECK_PROGS(OCAMLC,ocamlc.opt ocamlc,no)
 	if test "$OCAMLC" = no ; then
-		AC_MSG_ERROR(Cannot find ocamlc.)
+		AC_MSG_ERROR(Cannot find ocamlc)
 	fi
+        AC_SUBST(OCAMLC)
+
+        AC_CHECK_PROGS(OCAMLOPT,ocamlopt.opt ocamlopt,no)
+        if test "$OCAMLOPT" = no ; then
+                AC_MSG_ERROR(Cannot find ocamlopt)
+        fi
+        AC_SUBST(OCAMLOPT)
 
 	# Checks for libraries.
 	AC_MSG_CHECKING(for ocaml library path)
@@ -27,31 +34,41 @@ if test "$config" = yes ; then
 	if test "$OCAMLLIB" = ""; then
 		AC_MSG_ERROR(Cannot find ocaml library path)
 	fi
+	AC_SUBST(OCAMLLIB)
 
 	# Look for camllex and camlyacc
 	AC_PATH_PROG(OCAMLLEX,ocamllex,no)
 	if test "$OCAMLLEX" = no ; then
 		AC_MSG_ERROR(Cannot find ocamllex)
 	fi
+	AC_SUBST(OCAMLLEX)
 
 	AC_PATH_PROG(OCAMLYACC,ocamlyacc,no)
 	if test "$OCAMLYACC" = no ; then
 		AC_MSG_ERROR(Cannot find ocamlyacc)
 	fi
+	AC_SUBST(OCAMLYACC)
+
+	AC_PATH_PROG(MENHIR,menhir,no)
+	if test "$MENHIR" = "no"; then
+		AC_MSG_ERROR(Cannot find menhir)
+	fi
+	AC_SUBST(MENHIR)
 
 	AC_PATH_PROG(RSVG_CONVERT,rsvg-convert,no)
 	if test "$RSVG_CONVERT" = no ; then
 		AC_MSG_ERROR(Cannot find rsvg-convert)
 	fi
+	AC_SUBST(RSVG_CONVERT)
 
 	# Look for ocamlfind
 	AC_PATH_PROG(OCAMLFIND,ocamlfind,no)
 	if test "$OCAMLFIND" = no ; then
 		AC_MSG_WARN(Cannot find ocamlfind)
 	fi
+	AC_SUBST(OCAMLFIND)
 	
 	m4_include(ac_lib_checking.m4)
-
 
 	AC_LIB_CHECKING(Xml-light,xml-light,xml-light,xml-light,XmlParser,"",true)
 	AC_SUBST(XMLLIGHT_INCLUDE,$LIB_INCLUDE)
@@ -61,7 +78,6 @@ if test "$config" = yes ; then
 	
 	AC_LIB_CHECKING(Cairo,cairo,cairo,cairo,Cairo,"",true)
 	AC_SUBST(CAIRO_INCLUDE,$LIB_INCLUDE)
-	
 	
 	AC_LIB_CHECKING(Log,log,log,log,Log,"",true)
 	AC_SUBST(LOG_INCLUDE,$LIB_INCLUDE)
@@ -112,27 +128,11 @@ if test "$config" = yes ; then
 
 
 
-	AC_PATH_PROG(MENHIR,menhir,no)
-	if test "$MENHIR" = "no"; then
-		AC_MSG_ERROR(Cannot find menhir)
-	fi
-
 	# Checks for header files.
 
 	# Checks for typedefs, structures, and compiler characteristics.
 
 	# Checks for library functions.
-
-	AC_SUBST(OCAMLLIB)
-	AC_SUBST(OCAMLYACC)
-	AC_SUBST(OCAMLLEX)
-	AC_SUBST(OCAMLFIND)
-	AC_SUBST(RSVG_CONVERT)
-	AC_SUBST(CAIROLIB)
-	AC_SUBST(DEBUG)
-	AC_SUBST(WARNING)
-	AC_SUBST(INFO)
-	AC_SUBST(MESSAGE)
 
 fi
 
@@ -141,6 +141,9 @@ AC_CONFIG_FILES(Makefile src/Makefile test/Makefile config/Makefile)
 AC_PROG_MAKE_SET
 AC_OUTPUT
 
+echo ""
+echo "Some information"
+echo ""
 cd config && make infos
 echo ""
 
