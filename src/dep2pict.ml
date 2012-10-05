@@ -43,14 +43,10 @@ module Dep2pict = struct
           then (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s))
           else "# " in
 
-        Printf.printf "--- out_fs='%s'\n%!" out_fs;
-
         let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
           (* (if lemma = "\"" then "\\\"" else lemma) *)
           (* pos2 *)
           (* (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in *)
-
-        Printf.printf "--- subword='%s'\n%!" subword;
 
         Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
           num
