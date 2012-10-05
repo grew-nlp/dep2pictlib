@@ -25,7 +25,7 @@ module Dep2pict = struct
       
 (* ----------------------------------------------------------------------------- *)
 
-  let from_conll input_file = 
+  let from_conll ?(lemma=true) ?(fs=true) input_file = 
     let lines = Dep2pict_utils.read_lines input_file in
     let buff = Buffer.create 32 in
     Printf.bprintf buff "[GRAPH] {scale=200; edge_label_size=8}\n";
@@ -33,18 +33,32 @@ module Dep2pict = struct
     Printf.bprintf buff "[WORDS] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-      | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
-          let subword = sprintf "%s:C:blue#%s:C:green%s"
-              (if lemma = "\"" then "\\\"" else lemma)
-              pos2
-              (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in
-          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
-            num
-            (if phon = "\"" then "\\\"" else phon)
-            subword
-            (if dep_lab="ROOT" then "; bold" else "")
+      | [ num; phon; lem; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
+        let out_lem = 
+          if lemma 
+          then sprintf "%s:C:blue#" (if lem = "\"" then "\\\"" else lem)
+          else "" in
+        let out_fs =
+          if fs
+          then (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s))
+          else "# " in
+
+        Printf.printf "--- out_fs='%s'\n%!" out_fs;
+
+        let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
+          (* (if lemma = "\"" then "\\\"" else lemma) *)
+          (* pos2 *)
+          (* (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in *)
+
+        Printf.printf "--- subword='%s'\n%!" subword;
+
+        Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
+          num
+          (if phon = "\"" then "\\\"" else phon)
+          subword
+          (if dep_lab="ROOT" then "; bold" else "")
       | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
-              
+        
       ) lines;
     Printf.bprintf buff "}\n";
 
@@ -57,9 +71,7 @@ module Dep2pict = struct
       | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
     Printf.bprintf buff "}\n";
-
     Buffer.contents buff 
-    
 (* ----------------------------------------------------------------------------- *)
 
 
@@ -1702,11 +1714,11 @@ let svg_escape text =
 		svg
               )	
 
-          let fromConllFileToSvgFile input output =
+          let fromConllFileToSvgFile ?(lemma=true) ?(fs=true) input output =
 	    handle 
               (fun () ->
 		Dep2pict_global.reinit ();
-		let dep_string = from_conll input in 
+		let dep_string = from_conll ~lemma ~fs input in 
 		let graph = proceed dep_string in
 		let (svg,width,height) = graph_to_svg graph in
 		let out = open_out output in
@@ -1749,9 +1761,9 @@ let svg_escape text =
     svg_to_png tmp_name output;
     (width,height)
 
-  let fromConllFileToPng input output =
+  let fromConllFileToPng ?(lemma=true) ?(fs=true) input output =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -1796,9 +1808,9 @@ let svg_escape text =
 			(width,height)
 		with err -> raise Rsvg_convert_unavailable
 
-	let fromConllFileToPdf input output =
+	let fromConllFileToPdf ?(lemma=true) ?(fs=true) input output =
 	        let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromConllFileToSvgFile input tmp_name in
+		let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
 		close_out tmp_channel;
 		try
 			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in

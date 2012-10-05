@@ -1,4 +1,4 @@
-VERSION = 2.7.5
+VERSION = 2.8.0
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
