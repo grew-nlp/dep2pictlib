@@ -1,8 +1,8 @@
 open Printf
 open Log
 (** 
- Module principal de la librairie
- *)
+    Module principal de la librairie
+*)
 
 open Dep2pict_types
 open Dep2pict_utils
@@ -13,7 +13,7 @@ open Dep2pict_xmlparser;;
 at_exit (Font_utilities.remove_tmp_file)
 
 module Dep2pict = struct
-	
+    
   exception Parse_error of ((int*string) list)
   exception Cant_find_index_for_edge of string
   exception Loop_in_dep of string
@@ -23,8 +23,7 @@ module Dep2pict = struct
   exception Id_already_in_use_ of string
       
       
-(* ----------------------------------------------------------------------------- *)
-
+  (* ----------------------------------------------------------------------------- *)
   let from_conll ?(lemma=true) ?(fs=true) input_file = 
     let lines = Dep2pict_utils.read_lines input_file in
     let buff = Buffer.create 32 in
@@ -33,1706 +32,1788 @@ module Dep2pict = struct
     Printf.bprintf buff "[WORDS] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-      | [ num; phon; lem; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
-        let out_lem = 
-          if lemma 
-          then sprintf "%s:C:blue#" (if lem = "\"" then "\\\"" else lem)
-          else "" in
-        let out_fs =
-          if fs
-          then (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s))
-          else "# " in
+        | [ num; phon; lem; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
+          let out_lem = 
+            if lemma 
+            then sprintf "%s:C:blue#" (if lem = "\"" then "\\\"" else lem)
+            else "" in
+          let out_fs =
+            if fs
+            then (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s))
+            else "# " in
 
-        let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
+          let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
           (* (if lemma = "\"" then "\\\"" else lemma) *)
           (* pos2 *)
           (* (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in *)
 
-        Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
-          num
-          (if phon = "\"" then "\\\"" else phon)
-          subword
-          (if dep_lab="ROOT" then "; bold" else "")
-      | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
-        
+          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
+            num
+            (if phon = "\"" then "\\\"" else phon)
+            subword
+            (if dep_lab="ROOT" then "; bold" else "")
+        | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+          
       ) lines;
     Printf.bprintf buff "}\n";
 
     Printf.bprintf buff "[EDGES] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-      | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] -> 
+        | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] -> 
           if gov <> "0" 
           then Printf.bprintf buff "  N_%s -> N_%s { label=\"%s\"}\n" gov num dep_lab
-      | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+        | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
     Printf.bprintf buff "}\n";
     Buffer.contents buff 
-(* ----------------------------------------------------------------------------- *)
 
 
-let svg_escape text = 
-  Str.global_replace (Str.regexp "<") "&lt;" 
-    (Str.global_replace (Str.regexp ">") "&gt;"
-       (Str.global_replace (Str.regexp "\"") "&quot;"
-          (Str.global_replace (Str.regexp "&") "&amp;" text
+  (* ----------------------------------------------------------------------------- *)
+  let svg_escape text = 
+    Str.global_replace (Str.regexp "<") "&lt;" 
+      (Str.global_replace (Str.regexp ">") "&gt;"
+         (Str.global_replace (Str.regexp "\"") "&quot;"
+            (Str.global_replace (Str.regexp "&") "&amp;" text
+            )
+         )
+      )
+
+  (* ----------------------------------------------------------------------------- *)
+  let first_level_top_to_add = ref 0.
+    
+  (* ----------------------------------------------------------------------------- *)
+  let nodes_placement graph =
+    let x_orig = ref (0.+.graph.margin_left) in
+    Nodes.iter 
+      (fun n ->
+        match n with
+          | Word word ->
+            let max_width = ref 0. in
+            let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
+            let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+            let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
+            List.iter 
+              (fun s ->
+                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
+                max_width := max !max_width w;
+              ) splitted;
+            List.iter 
+              (fun s ->
+                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
+                (* Printf.printf "%s -> %f\n%!" s w; *)
+                max_width := max !max_width w;
+              ) splitted2;
+            let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
+            (* let (w2,h2,d2) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in *)
+            word.wwidth <- !max_width ;
+            if List.length splitted > 1
+            then (
+              word.wheight <- (float_of_int (List.length splitted) *. (h+.2.));
+              word.wy <- -1.*.d+.1. +. (float_of_int (List.length splitted-1) *. (h+.2.));
+            ) 
+            else (
+              word.wheight <- h;
+              word.wy <- -1.*.d+.1.;
+            );
+            (* if (List.length splitted2 > 1) then ( *)
+            (*   word.wheight <- word.wheight +. (float_of_int (List.length splitted2) *. (h2+.2.)); *)
+            (*   word.wy <- word.wy +. (float_of_int (List.length splitted2) *. (h2+.2.)); *)
+            (* ); *)
+            word.wx <- !x_orig;
+            x_orig := !x_orig +. graph.word_spacing +. word.wwidth;
+          | Group g -> ()
+      ) graph.nodes
+      
+  (* ----------------------------------------------------------------------------- *)
+  let get_dimension graph = 
+    let max_width = ref (0.+.graph.margin_left) in
+    let max_height = ref 0. in
+    let max_height2 = ref 0. in
+    let trans_y = ref 0. in
+    let trans_x = ref 0. in
+    (*  let first_subword = ref true in*)
+    let first_subword2 = ref true in
+    Nodes.iter
+      (fun n ->
+        match n with
+          | Word word ->
+            max_width := !max_width +. graph.word_spacing +. word.wwidth;
+
+            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
+            let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
+            max_height := max !max_height (float_of_int (List.length splitted) *. (h+.2.));
+            trans_y := max !trans_y h;
+            
+            let top = (float_of_int (List.length splitted) *. (h+.2.)) in
+            
+            if word.subword <> ""
+            then (
+              let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+              (* Printf.printf "%s\n%!" word.original_subword;*)
+              let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+              let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
+              max_height := max !max_height (top +. hght +. d);
+            )
+          | Group g -> 
+            max_width := max !max_width (g.gx+.g.gwidth+.20.);
+            if g.gx < 0.
+            then (
+              max_width := !max_width +. abs_f(g.gx);
+              trans_x := !trans_x +. abs_f(g.gx) +.1.;
+            );
+            if g.gsubword <> "" && !first_subword2
+            then (
+              first_subword2 := false;
+              let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
+              max_height2 := max !max_height2 (h +. d +. 5.);
+            );
+            if g.gsubword = ""
+            then (max_height2 := max !max_height2 (7.));
+      ) graph.nodes;
+
+    max_height := !max_height +. !max_height2;
+    
+    let max_level = ref (-1.) in
+    let edge_label = ref "" in
+    let y_max = ref 0. in
+    Edges.iter
+      (fun e ->
+        match e with
+          | Group_edge e -> ()
+          | Word_edge e -> 
+            if e.wetop
+            then (
+              let old = !max_level in
+              max_level := max !max_level e.welevel;
+              if old != !max_level
+              then (
+                edge_label := e.welabel;
+                y_max := (-1.*.e.wey2) -. (-1.*.e.wey1);
+              )
+            )
+      ) graph.edges;
+    
+    if !max_level > 0.
+    then (
+      let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
+      max_height := !max_height +. (!y_max) +. h +. d +. 2.;
+      trans_y := !trans_y +. !y_max +. h +.d +. 2.;
+    );
+
+    let max_level = ref (-1.) in
+    let edge_label = ref "" in
+    let y_max = ref 0. in
+    Edges.iter 
+      (fun e ->
+        match e with
+          | Word_edge e -> ()                                     
+          | Group_edge e -> 
+            let old = !max_level in
+            max_level := max !max_level e.gelevel;
+            if (old != !max_level) then (
+              edge_label := e.gelabel;
+              y_max := e.gey2-.(!max_height-. !trans_y);
+            )
+      ) graph.edges;
+    if !max_level >= 0.
+    then (
+      let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
+      let tmp = !max_height +. !y_max in
+      max_height :=  tmp +. h +. d +. 10.;
+    );
+
+    max_width := !max_width -. graph.word_spacing +. graph.margin_right;
+    
+    max_height := !max_height +. !first_level_top_to_add;
+    trans_y := !trans_y +. !first_level_top_to_add;
+    
+    (
+      !max_height +. graph.margin_top +. graph.margin_bottom,
+      !max_width+.2.,
+      !trans_y +. graph.margin_top,
+      !trans_x
+    )
+      
+  (* ----------------------------------------------------------------------------- *)
+  let proceed dep_string = 
+    try
+      Dep2pict_global.reinit();
+      first_level_top_to_add := 0.;
+      let lexbuf =  Lexing.from_string dep_string in
+      let graph = Deppars.main Deplex.main lexbuf in
+      nodes_placement graph;
+      graph
+    with 
+      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict : Can't parse dep file")])      
+      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
+
+  (* ----------------------------------------------------------------------------- *)     
+  let nodes_to_svg graph = 
+    let res = ref "" in
+    Nodes.iter
+      (fun n -> match n with
+        | Group g -> 
+          let local_nodes = Nodes.filter (fun n -> match n with Word n -> List.mem n.windex g.gnodes | _ -> false) graph.nodes in
+          let max_height = ref 0. in 
+          let top = ref 0. in
+          Nodes.iter 
+            (fun n -> match n with
+              | Word word ->
+                let (_,h2,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
+                let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
+                if (word.subword <> "")
+                then ( 
+                  let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+                  let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+                  top := max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
+                  max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
+                ) 
+                else
+                  ( 
+                    max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.);
+                  )
+              | _ -> failwith "Error"
+            ) local_nodes;
+          let first_node = match Nodes.min_elt local_nodes with Word w -> w | Group g -> failwith "Error2" in
+          let last_node = match Nodes.max_elt local_nodes with Word w -> w | Group g -> failwith "Error3" in
+          let (fst_pt_x,fst_pt_y) = (first_node.wx-.2.,first_node.wy+.2.+. !top+.5.) in
+          let (snd_pt_x,snd_pt_y) = (first_node.wx-.2.,-1.*.(!max_height)-.2.+. !top+.5.) in
+          let (thd_pt_x,thd_pt_y) = (last_node.wx+.last_node.wwidth+.5.,-1.*.(!max_height)-.2.+. !top+.5.) in
+          let (fth_pt_x,fth_pt_y) = (last_node.wx+.last_node.wwidth+.5.,first_node.wy+.2.+. !top+.5.) in
+          g.gx <- fst_pt_x;
+          g.gy <- fst_pt_y +.4.;
+          g.gwidth <- fth_pt_x -. fst_pt_x;
+          if (g.gsubword<>"" || g.gsupword<>"") 
+          then (
+            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
+            let splitted = Str.split (Str.regexp "#") (svg_escape g.gsubword) in
+            let h99 = float_of_int (List.length splitted) *. (h+.2.)  in
+            
+            let (hsup,x1,y1,x2,y2) = 
+              if (g.gsupword<>"" && graph.supgroup_size<>0)
+              then (
+                let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
+                let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
+                let h = float_of_int (List.length splitted) *. (h+.2.)  in
+                (h , fth_pt_x , snd_pt_y , fst_pt_x , snd_pt_y)
+              ) 
+              else (
+                (0., fth_pt_x , fst_pt_y+.2. , fth_pt_x , fst_pt_y+.2.)
+              ) in
+            
+            let y = snd_pt_y -. hsup in                                   
+            first_level_top_to_add := max !first_level_top_to_add hsup;
+            
+            if g.gsubword<>""
+            then (
+              res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s,%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor g.gbackground
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)) (* * *) 
+                (transform_float snd_pt_x) (transform_float (y+.2.)) (* | *)
+                (transform_float (snd_pt_x+.2.)) (transform_float y) (* / *)
+                (transform_float (thd_pt_x-.2.)) (transform_float y) (* - *)
+                (transform_float thd_pt_x) (transform_float (y+.2.)) (* \ *)
+                (transform_float x1) (transform_float y1) (* | *)
+
+                (transform_float x2) (transform_float y2) (* <- *)
+                (transform_float x1) (transform_float y1) (* -> *)
+                (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.)) (* | *)
+
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.2.)) (* <- *)
+                (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.)) (* -> *)
+                (transform_float fth_pt_x) (transform_float (fth_pt_y+.h99+.3.)) (* | *)
+                (transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.)) (* / *)
+                (transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.)) (* - *)
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)); (* \ *)
+            (* * *)
+            ) 
+            else (
+              res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor g.gbackground
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)) (* * *)
+                (transform_float snd_pt_x) (transform_float (y+.2.)) (* | *)
+                (transform_float (snd_pt_x+.2.)) (transform_float y) (* / *)
+                (transform_float (thd_pt_x-.2.)) (transform_float y) (* - *)
+                (transform_float thd_pt_x) (transform_float (y+.2.)) (* \ *)
+                (transform_float x1) (transform_float y1) (* | *)
+
+                (transform_float x2) (transform_float y2) (* <- *)
+                (transform_float x1) (transform_float y1) (* -> *)
+                (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.)) (* | *)
+
+                (transform_float fth_pt_x) (transform_float (fth_pt_y+.h99+.3.)) (* | *)
+                (transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.)) (* / *)
+                (transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.)) (* - *)
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)); (* \ *)
+            (* * *)
+            );
+            if g.gsupword<>""
+            then (
+              let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
+              res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
+                !res
+                (transform_float (g.gx+.g.gwidth/.2.)) (transform_float (y+.h))
+                "black"
+                graph.supgroup_size
+                graph.fontname
+                (
+                  let res = ref "" in
+                  let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
+                  if (List.length splitted > 1) 
+                  then (
+                    let i = ref 0 in
+                    List.iter 
+                      (fun s ->
+                        if (!i==0) 
+                        then (res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n")
+                        else (res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
+                        incr i;
+                      ) splitted;
+                  ) else 
+                    (res := (svg_escape g.gsupword));
+                  !res
+                );
+            );
+            
+            res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
+              !res
+              (transform_float (g.gx+.g.gwidth/.2.)) (transform_float (g.gy+.h-.2.))
+              "black"
+              graph.subgroup_size
+              graph.fontname
+              (let res = ref "" in
+               if (List.length splitted > 1)
+               then (
+                 let i = ref 0 in
+                 List.iter
+                   (fun s ->
+                     if (!i==0)
+                     then (res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n")
+                     else (res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
+                     incr i;
+                   ) splitted;
+               ) 
+               else (res := (svg_escape g.gsubword));
+               !res
+              );
+            g.gy <- fst_pt_y+.h99+.4.;
           )
-       )
+          else (
+            res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor  g.gbackground
+              (transform_float fst_pt_x) (transform_float (fst_pt_y+.3.))
+              (transform_float snd_pt_x) (transform_float (snd_pt_y+.2.))
+              (transform_float (snd_pt_x+.2.)) (transform_float snd_pt_y)
+              (transform_float (thd_pt_x-.2.)) (transform_float thd_pt_y)
+              (transform_float thd_pt_x) (transform_float (thd_pt_y+.2.))
+              (transform_float fth_pt_x) (transform_float (fth_pt_y+.3.))
+              (transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.5.))
+              (transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.5.))
+              (transform_float fst_pt_x) (transform_float (fst_pt_y+.3.))
+          )
+        | _ -> ()
+      ) graph.nodes;
+    Nodes.iter
+      (fun n -> match n with
+        | Word w -> 
+          let splitted = Str.split (Str.regexp "#") (svg_escape w.text) in
+          let (ww,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
+          res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" %s style=\"%sfill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center;\">\n%s</text>\n"
+            !res
+            (transform_float(w.wx+.w.wwidth/.2.) )
+            (transform_float(w.wy -. (float_of_int (List.length splitted-1) *. (h+.2.))))
+            (if w.italic then "font-style=\"italic\"" else "")
+            (if w.bold then "font-weight:bold;" else "")
+            w.forecolor
+            graph.word_size
+            graph.fontname
+            (
+              let res = ref "" in
+              if (List.length splitted > 1)
+              then (
+                let i = ref 0 in
+                List.iter
+                  (fun s ->
+                    if (!i==0)
+                    then (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\">"^s^"</tspan>\n")
+                    else (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\">"^s^"</tspan>\n");
+                    incr i;
+                  ) splitted
+              ) else (res := (svg_escape w.text));
+              !res
+            );
+          if (w.subword <> "")
+          then (
+            let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w.subword in
+            res := !res ^ "<text x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" y=\""^(transform_float (w.wy+.2.+.h))^"\" style=\"fill:"^w.subcolor^";font-size:"^(string_of_int graph.subword_size)^"px;font-family:"^graph.fontname^";text-anchor:middle;text-align:center\">"^
+              (let res = ref "" in
+               let splitted = Str.split (Str.regexp "#") (svg_escape w.original_subword) in
+               if (List.length splitted > 1)
+               then (
+                 let i = ref 0 in
+                 List.iter
+                   (fun s ->
+                     let splitted2 = Str.split (Str.regexp ":C:") s in
+                     let (s,color) =
+                       if (List.length splitted2 > 1) 
+                       then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");)
+                       else ((s,"")) in
+                     if (!i==0)
+                     then (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\""^color^">"^s^"</tspan>\n")
+                     else (res := !res^"<tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n");
+                     incr i;
+                   ) splitted
+               ) 
+               else (
+                 let splitted2 = Str.split (Str.regexp ":C:") (svg_escape w.subword) in
+                 let (s,color) =
+                   if (List.length splitted2 > 1)
+                   then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\""))
+                   else ((svg_escape w.subword,"")) in
+                 res := !res^"<tspan "^color^">"^s^"</tspan>\n";                  
+               );
+               !res)^"</text>\n"
+          )
+        | _ -> ()
+      ) graph.nodes;
+    !res
+
+  (* ----------------------------------------------------------------------------- *)                     
+  let recalculate_index graph = 
+    Nodes.iter
+      (fun n -> match n with
+        | Word w -> w.windex_x <- truncate (w.wx +. (w.wwidth/.2.))
+        | Group g -> g.gindex_x <- truncate (g.gx +. (g.gwidth/.2.))
+      ) graph.nodes
+      
+  (* ----------------------------------------------------------------------------- *)                     
+  let words_edges_to_svg graph = 
+    recalculate_index graph;
+    let res = ref "" in
+    Edges.iter
+      (fun e -> match e with 
+        | Word_edge e -> 
+          (* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
+          let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
+          let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
+          if (e.wefrom_node < e.weto_node)
+          then (
+            begin match nodeA with
+              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;     
+              | _ -> ()
+            end;
+            begin match nodeB with
+              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;       
+              | _ -> ()
+            end;
+          ) 
+          else (
+            begin match nodeA with
+              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;       
+              | _ -> ()
+            end;
+            begin match nodeB with
+              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;     
+              | _ -> ()
+            end;
+          );
+          
+          (* calcul du nombre d'arc en dessous du courant *)
+          Edges.iter
+            (fun e2 -> match e2 with 
+              | Word_edge e2 ->
+                if (e2.weindex != e.weindex) 
+                then (
+                  if (e.wefrom_node < e.weto_node) 
+                  then ( (* premier arc -> *)
+                    if (e2.wefrom_node < e2.weto_node) 
+                    then ( (* deuxieme arc -> *)
+                      let _1 = e.wefrom_node
+                      and _2 = e2.wefrom_node
+                      and _3 = e2.weto_node
+                      and _4 = e.weto_node in
+                      if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
+                    ) 
+                    else 
+                      if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
+                        let _1 = e.wefrom_node
+                        and _2 = e2.weto_node
+                        and _3 = e2.wefrom_node
+                        and _4 = e.weto_node in
+                        if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
+                      )
+                  ) 
+                  else
+                    if (e.wefrom_node > e.weto_node)
+                    then ( (* premier arc <- *)
+                      if (e2.wefrom_node < e2.weto_node)
+                      then ( (* deuxieme arc -> *)
+                        let _1 = e.weto_node
+                        and _2 = e2.wefrom_node
+                        and _3 = e2.weto_node
+                        and _4 = e.wefrom_node in
+                        if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
+                      ) 
+                      else if (e2.wefrom_node > e2.weto_node) 
+                      then ( (* deuxieme arc <- *)
+                        let _1 = e.weto_node
+                        and _2 = e2.weto_node
+                        and _3 = e2.wefrom_node
+                        and _4 = e.wefrom_node in
+                        if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.))
+                    );
+                  if (e.welevel < 1.) then (e.welevel <- 1.);
+                );
+              | _ -> ()
+            ) 
+            (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+        (* Printf.printf "from : %d; to : %d; level : %d<br/>%!" e.wefrom_node e.weto_node e.welevel;*)
+
+        | Group_edge e -> ()
+      ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+
+    let compare_edges a b = match a,b with
+      | Word_edge w1, Word_edge w2 -> 
+        let x = abs (w1.wefrom_node-w1.weto_node)
+        and y = abs (w2.wefrom_node-w2.weto_node) in
+        if (x!=y) 
+        then (compare x y)
+        else 
+          if (w1.wefrom_node != w2.wefrom_node)
+          then (compare w1.wefrom_node w2.wefrom_node)
+          else 
+            if (w1.weto_node != w2.weto_node)
+            then (compare w1.weto_node w2.weto_node)
+            else 1
+      | Word_edge w, Group_edge g -> 0
+      | Group_edge g, Word_edge w -> 0
+      | Group_edge g1, Group_edge g2 -> 0 in
+
+    Edges.iter
+      (fun e -> match e with
+        | Word_edge e ->
+          let level = ref 0 in
+          Edges.iter 
+            (fun e2 -> match e2 with 
+              | Word_edge e2 ->
+                if (e2.weindex != e.weindex)
+                then ( 
+                  (* calcul des niveaux pour les arcs croisés *)
+                  let a = e2.wefrom_node
+                  and b = e2.weto_node in
+                  let c = e.wefrom_node
+                  and d = e.weto_node in
+                  if (c < d)
+                  then ( (* premier arc -> *)
+                    if (a > c && a < d && (b > d || b < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.)))
+                    then (e.welevel <- e2.welevel +.1.; incr level)
+                    else 
+                      if (b > c && b < d && (a > d || a < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.)))
+                      then (e.welevel <- e2.welevel +.1.; incr level)
+                  ) 
+                  else ( (* premier arc <- *)
+                    if (a < c && a > d && (b < d || b > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.)))
+                    then (e.welevel <- e2.welevel +.1.; incr level)
+                    else 
+                      if (b < c && b > d && (a < d || a > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.)))
+                      then (e.welevel <- e2.welevel +.1.; incr level)
+                  );
+                );
+              | _ -> ()
+            ) 
+            (Edges.filter (fun ee -> match ee with Word_edge eee -> eee.wetop && (compare_edges (Word_edge eee) (Word_edge e) == -1)  | _ -> false) graph.edges);
+
+          (*                                      Printf.printf "from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
+          if (!level > 0)
+          then (
+            let to_re_evaluate () = 
+              Edges.filter
+                (fun ex -> match ex with
+                  | Word_edge e3 -> 
+                    (* l'arc est en dessous de l'arc testé *)
+                    if (e3.wetop && e3.weindex != e.weindex && e3.welevel >= e.welevel)
+                    then (
+                      (* Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.wefrom_node e3.weto_node e3.welevel;*)
+                      if (abs(e3.wefrom_node-e3.weto_node) >= abs(e.wefrom_node-e.weto_node))
+                      then (
+                        let first = min e3.wefrom_node e3.weto_node
+                        and second = min e.wefrom_node e.weto_node
+                        and third = max e.wefrom_node e.weto_node
+                        and fourth = max e3.wefrom_node e3.weto_node in
+
+                        (* Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
+                        let one = first <= second && second <= third && third <= fourth in
+                        let two = second <= first && first <= third && third <= fourth in
+                        one || two && (truncate e.welevel) <= (truncate e3.welevel)
+                      ) 
+                      else ( (* l'arc est au dessus de l'arc testé *)
+                        let first = min e3.wefrom_node e3.weto_node 
+                        and second = min e.wefrom_node e.weto_node
+                        and third = max e3.wefrom_node e3.weto_node
+                        and fourth = max e.wefrom_node e.weto_node in
+                        let one = first <= second && second <= third && third <= fourth in
+                        let two = second <= first && first <= fourth && fourth <= third in
+                        one || two && (truncate e.welevel) <= (truncate e3.welevel)
+                      )
+                    ) 
+                    else false
+                  | _ -> false
+                ) graph.edges in
+            Edges.iter 
+              (fun e4 -> match e4 with 
+                | Word_edge e4 -> e4.welevel <- e4.welevel +. 1.
+                | _ ->()
+              ) (to_re_evaluate ());
+          );
+        (* e.welabel <- Printf.sprintf "%f" e.welevel;*)
+        | Group_edge e -> ()
+      ) 
+      (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+    
+    Edges.iter
+      (fun e -> match e with
+        | Word_edge e ->
+          if e.welevel < 1.
+          then (e.welevel <- 1.);
+        (* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)
+        | _ -> ()
+      ) 
+      (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+
+    (* decalage des arcs sur les noeuds *)
+    Edges.iter
+      (fun e -> match e with 
+        | Word_edge e -> 
+          let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
+          let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
+          
+          (* Printf.printf "[DEBUG] from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
+          
+          (* si arc positif -> *)
+          if (e.wefrom_node < e.weto_node)
+          then (
+            (* decalage à droite pour le noeud d'origine *)
+            let tmp = Edges.filter (fun ee -> match ee with 
+              | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.wefrom_node && ee.weto_node > e.wefrom_node) || (ee.weto_node == e.wefrom_node && ee.wefrom_node > e.wefrom_node)) 
+              | _ -> false
+            ) graph.edges in
+            let tmp = float_of_int (Edges.cardinal tmp) in
+            (* decalage à gauche pour le noeud d'arrivée *)
+            let tmp2 = Edges.filter (fun ee -> match ee with 
+              | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.weto_node && ee.weto_node < e.weto_node) || (ee.weto_node == e.weto_node && ee.wefrom_node < e.weto_node))
+              | _ -> false
+            ) graph.edges in
+            let tmp2 = float_of_int (Edges.cardinal tmp2 +1) in
+            begin match nodeA,nodeB with
+              | Word w1, Word w2 ->
+                e.wex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+                e.wex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+                e.wex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+                e.wex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+                e.wey1 <- w1.wy-.w1.wheight-.1. -. !first_level_top_to_add;
+                e.wey2 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
+                e.wey3 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
+                e.wey4 <- w2.wy-.w2.wheight-.1. -. !first_level_top_to_add;
+              | _,_ -> ()
+            end;  
+          )
+            
+          else ( (* arc <- *)
+            (* decalage à gauche pour le noeud d'origine *)
+            let tmp = Edges.filter (fun ee -> match ee with 
+              | Word_edge ee -> ee.welevel > e.welevel && ((e.wefrom_node == ee.wefrom_node && ee.weto_node < e.wefrom_node) || (ee.wefrom_node < e.wefrom_node && e.wefrom_node == ee.weto_node)) 
+              | _ -> false
+            ) graph.edges in
+            let tmp = float_of_int (Edges.cardinal tmp +1) in
+            (* decalage à droite pour le noeud d'arrivée *)
+            let tmp2 = Edges.filter (fun ee -> match ee with 
+              | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.weto_node && ee.weto_node > e.weto_node) || (ee.weto_node == e.weto_node && ee.wefrom_node > e.weto_node) )
+              | _ -> false
+            ) graph.edges in
+            let tmp2 = float_of_int (Edges.cardinal tmp2) in
+            begin match nodeA,nodeB with
+              | Word w1, Word w2 ->
+                e.wex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+                e.wex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+                e.wex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+                e.wex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+                e.wey1 <- w1.wy-.w1.wheight-.1. -. !first_level_top_to_add;
+                e.wey2 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
+                e.wey3 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
+                e.wey4 <- w2.wy-.w2.wheight-.1. -. !first_level_top_to_add;
+              | _,_ -> ()
+            end;
+          );
+        | Group_edge e -> ()
+      ) 
+      (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+
+    (* recentrage des arcs sur les mots *)
+    Edges.iter
+      (fun e -> match e with 
+        | Word_edge e -> 
+          let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
+          let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
+          begin match nodeA,nodeB with
+            | Word w1, Word w2 ->
+              (* let c1 = w1.wx+.w1.wwidth/.2. in*)
+              let diff1 = w1.wnb_edges_right_top - w1.wnb_edges_left_top - 1 in
+              if (diff1 > 0) 
+              then (
+                let dec = (foi (w1.wnb_edges_right_top - w1.wnb_edges_left_top)) /. 2. -. 0.5 in
+                e.wex1 <- e.wex1 -. (dec*.graph.hspace);
+                e.wex2 <- e.wex2 -. (dec*.graph.hspace);
+              ) 
+              else
+                if (diff1 <= -1)
+                then (
+                  let dec = (foi (w1.wnb_edges_left_top - w1.wnb_edges_right_top)) /. 2. +. 0.5 in
+                  e.wex1 <- e.wex1 +. (dec*.graph.hspace);
+                  e.wex2 <- e.wex2 +. (dec*.graph.hspace);
+                );
+              (* let c2 = w2.wx+.w2.wwidth/.2. in*)
+              let diff2 = w2.wnb_edges_right_top - w2.wnb_edges_left_top - 1 in
+              if (diff2 > 0)
+              then (
+                let dec = (foi (w2.wnb_edges_right_top - w2.wnb_edges_left_top)) /. 2. -. 0.5 in
+                e.wex3 <- e.wex3 -. (dec*.graph.hspace);
+                e.wex4 <- e.wex4 -. (dec*.graph.hspace);
+              ) 
+              else 
+                if (diff2 <= -1)
+                then (
+                  let dec = (foi (w2.wnb_edges_left_top - w2.wnb_edges_right_top)) /. 2. +. 0.5 in
+                  e.wex3 <- e.wex3 +. (dec*.graph.hspace);
+                  e.wex4 <- e.wex4 +. (dec*.graph.hspace);
+                );
+            | _,_ -> ()
+          end;
+
+          let sign = if (e.wefrom_node < e.weto_node) then 1. else -.1. in
+          res := !res^"<marker id=\"markerendword_"^(soi e.weindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
+          res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.wecolor^";\"/>\n";
+          res := !res^"</marker>\n";
+          if (e.welabel<>"")
+          then (
+            (* let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.welabel in*)
+            res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
+              !res
+              (if (e.welabel_align==0)
+               then ((transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg))) 
+               else 
+                  if (e.welabel_align==1) 
+                  then ((transform_float e.wex3)) 
+                  else
+                    if (e.welabel_align== 2)
+                    then ((transform_float e.wex1)) 
+                    else ((transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg))))
+              (transform_float (e.wey2-.2.))
+              e.weforecolor
+              graph.edge_label_size
+              graph.fontname
+              (if e.welabel_align=0 
+               then "middle" 
+               else 
+                  if e.welabel_align=1 
+                  then "end" 
+                  else 
+                    if e.welabel_align = 2
+                    then "start" 
+                    else "middle"
+              )
+              (if e.welabel_align=0
+               then "center"
+               else
+                  if e.welabel_align = 1
+                  then "right"
+                  else if e.welabel_align = 2
+                  then "left" 
+                  else "center" 
+              )
+              (svg_escape e.welabel)
+          );
+          res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
+            (if (e.weoriented) 
+             then (Printf.sprintf "marker-end:url(#markerendword_%i);" e.weindex)
+             else ""
+            )
+            (if (e.westyle="dot") 
+             then "stroke-dasharray:1,1;"
+             else 
+                if (e.westyle="dash")
+                then "stroke-dasharray:3,1;"
+                else ""
+            )
+            e.wecolor 
+            (transform_float e.wex1) (transform_float e.wey1)
+            (transform_float e.wex2) (transform_float (e.wey2+.4.))
+            (transform_float (e.wex2+.(1.*.sign))) (transform_float (e.wey2+.2.))
+            (transform_float (e.wex2+.(3.*.sign))) (transform_float (e.wey2+.1.))
+            (transform_float (e.wex3-.(3.*.sign))) (transform_float (e.wey3+.1.))
+            (transform_float (e.wex3-.(1.*.sign))) (transform_float (e.wey3+.2.))
+            (transform_float e.wex3) (transform_float (e.wey3+.4.))
+            (transform_float e.wex4) (transform_float e.wey4)
+        | Group_edge e ->  ()
+      ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+    !res
+
+  (* ----------------------------------------------------------------------------- *)                     
+  let words_edges_to_svg_bottom graph = 
+    if (not graph.gr_graph)
+    then (
+      Edges.iter
+        (fun e -> match e with 
+          | Word_edge e ->
+            graph.edges <- Edges.add 
+              (Group_edge {gefrom_node=e.wefrom_node;
+                           geto_node=e.weto_node;
+                           gecolor=e.wecolor;
+                           geforecolor=e.weforecolor;
+                           gelabel=e.welabel;
+                           gestyle=e.westyle;
+                           gelabel_offset_pos=e.welabel_offset_pos;
+                           gelabel_offset_neg=e.welabel_offset_neg;
+                           gelabel_align=e.welabel_align;
+                           geindex=e.weindex;
+                           georiented=e.weoriented;
+                           gelevel=0.;
+                           gex1=e.wex1;
+                           gex2=e.wex2;
+                           gex3=e.wex3;
+                           gex4=e.wex4;
+                           gey1=e.wey1;
+                           gey2=e.wey2;
+                           gey3=e.wey3;
+                           gey4=e.wey4;
+                           gefrom_word=true; }) graph.edges;
+          (* graph.edges <- Edges.remove (Word_edge e) graph.edges;*)
+          | _ -> ()
+        ) (Edges.filter (fun e -> match e with Word_edge e -> not e.wetop | _ -> false) graph.edges);
+    )
+      
+  (* ----------------------------------------------------------------------------- *)                     
+  let groups_edges_to_svg graph =
+    recalculate_index graph;
+    let res = ref "" in
+    Dep2pict_types.graph := graph;
+    let edges2 = Dep2pict_types.tranform_edges_to_edges2 graph in
+    let first = ref true in
+    Edges2.iter
+      (fun e -> match e with
+        | Word_edge e -> ()
+        | Group_edge e ->
+          (* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
+          let nodeA = 
+            try Dep2pict_types.get_word e.gefrom_node graph.nodes
+            with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+          let nodeB =
+            try Dep2pict_types.get_word e.geto_node graph.nodes
+            with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+          begin
+            match nodeA,nodeB with
+              | Word w, Group g | Group g, Word w ->
+                if (w.windex_x < g.gindex_x)
+                then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
+                  w.wnb_edges_right_bottom <- w.wnb_edges_right_bottom + 1;
+                  g.gnb_edges_left <- g.gnb_edges_left + 1;
+                ) 
+                else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
+                  w.wnb_edges_left_bottom <- w.wnb_edges_left_bottom + 1;
+                  g.gnb_edges_right <- g.gnb_edges_right + 1;                                                                     
+                )
+              | Group g1, Group g2 -> 
+                if (g1.gindex_x < g2.gindex_x)
+                then ( (* g1 est avant g2; +1 droite pour g1; +1 gauche pour g2 *)
+                  g1.gnb_edges_right <- g1.gnb_edges_right + 1;
+                  g2.gnb_edges_left <- g2.gnb_edges_left + 1;
+                )
+                else ( (* g1 est apres g2; +1 gauche pour g1; +1 droite pour g2 *)
+                  g1.gnb_edges_left <- g1.gnb_edges_left + 1;
+                  g2.gnb_edges_right <- g2.gnb_edges_right + 1;                                                                   
+                )
+              | Word w1, Word w2 -> 
+                if (w1.windex_x < w2.windex_x)
+                then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
+                  w1.wnb_edges_right_bottom <- w1.wnb_edges_right_bottom + 1;
+                  w2.wnb_edges_left_bottom <- w2.wnb_edges_left_bottom + 1;
+                )
+                else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
+                  w1.wnb_edges_left_bottom <- w1.wnb_edges_left_bottom + 1;
+                  w2.wnb_edges_right_bottom <- w2.wnb_edges_right_bottom + 1;                                                                     
+                )
+          end;
+          (* calcul du nombre d'arc en dessous du courant *)
+          let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+          let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+          
+          if (!first) 
+          then (
+            e.gelevel <- 0. ;
+            first := false;
+          ) 
+          else (
+            Edges2.iter
+              (fun e2 -> match e2 with 
+                | Group_edge e2 ->
+                  let nodeA =
+                    try Dep2pict_types.get_word e2.gefrom_node graph.nodes
+                    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+                  let nodeB =
+                    try Dep2pict_types.get_word e2.geto_node graph.nodes
+                    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+                  let e2from = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+                  let e2to = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+                  if (e2.geindex != e.geindex) 
+                  then (
+                    if (efrom < eto) 
+                    then ( (* premier arc -> *)
+                      if (e2from < e2to) 
+                      then ( (* deuxieme arc -> *)
+                        let _1 = efrom
+                        and _2 = e2from
+                        and _3 = e2to
+                        and _4 = eto in
+                        if (_1<=_2 && _3<=_4) 
+                        then (e.gelevel <- max e.gelevel (e2.gelevel+.1.);
+                        (* e.gelabel <- "ICI1"; *)
+                        (* Printf.printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
+                        )
+                      ) 
+                      else
+                        if (e2from > e2to) 
+                        then ( (* deuxieme arc <- *)
+                          (* Printf.printf "ARG!!\n%!";*)
+                          let _1 = efrom
+                          and _2 = e2to
+                          and _3 = e2from
+                          and _4 = eto in
+                          if (_1<=_2 && _3<=_4) 
+                          then (e.gelevel <- max e.gelevel (e2.gelevel+.1.);)
+                        )
+                    ) 
+                    else 
+                      if (efrom >= eto) 
+                      then ( (* premier arc <- *)
+                        if (e2from < e2to) 
+                        then ( (* deuxieme arc -> *)
+                          let _1 = eto
+                          and _2 = e2from
+                          and _3 = e2to
+                          and _4 = efrom in
+                          if (_1<=_2 && _3<=_4) then (e.gelevel <- max e.gelevel (e2.gelevel+.1.))
+                        ) 
+                        else 
+                          if (e2from > e2to) 
+                          then ( (* deuxieme arc <- *)
+                            let _1 = eto
+                            and _2 = e2to
+                            and _3 = e2from
+                            and _4 = efrom in
+                            if (_1<=_2 && _3<=_4) 
+                            then (e.gelevel <- max e.gelevel (e2.gelevel+.1.)
+                            )
+                          )
+                      );
+                    if (e.gelevel < 1.) 
+                    then (e.gelevel <- 1.)
+                  );
+                | _ -> ()
+              ) edges2;
+          );
+      (* Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel *)
+      ) edges2;
+    
+    Edges2.iter
+      (fun e -> match e with
+        | Group_edge e ->
+          let nodeA =
+            try Dep2pict_types.get_word e.gefrom_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+	  let nodeB =
+            try	Dep2pict_types.get_word e.geto_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+	  let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  let level = ref 0 in
+	  Edges2.iter 
+            (fun e2 -> match e2 with 
+	      | Group_edge e2 ->
+	        if (e2.geindex != e.geindex) 
+                then ( 						
+		  (* calcul des niveaux pour les arcs croisés *)
+		  let nodeA =
+                    try Dep2pict_types.get_word e2.gefrom_node graph.nodes
+		    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+		  let nodeB = 
+                    try Dep2pict_types.get_word e2.geto_node graph.nodes
+		    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+		  let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  if (c < d) 
+                  then ( (* premier arc -> *)
+		    if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) 
+                    then ( 
+		      e.gelevel <- e2.gelevel +.1.;
+		      incr level;
+		    ) 
+                    else 
+                      if (b > c && b < d && (a > d || a < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) 
+                      then ( 
+		        e.gelevel <- e2.gelevel +.1.;
+		        incr level;
+		      )
+		  ) 
+                  else ( (* premier arc <- *)
+		    if (a < c && a > d && (b < d || b > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.)))
+                    then ( 
+		      e.gelevel <- e2.gelevel +.1.;
+		      incr level;
+		    ) else
+                      if (b < c && b > d && (a < d || a > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.)))
+                      then ( 
+		        e.gelevel <- e2.gelevel +.1.;
+		        incr level;
+		      )
+		  );
+	        )
+	      | _ -> ()
+	    ) edges2;
+
+          if (!level > 0)
+          then ( 
+	    let to_re_evaluate = Edges.filter
+              (fun ex -> match ex with 
+	        | Group_edge e3 -> 
+		  if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then ( 
+                    (*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.gefrom_node e3.geto_node e3.gelevel;*)
+                    let nodeA = 
+                      try Dep2pict_types.get_word e3.gefrom_node graph.nodes
+		      with Not_found -> Dep2pict_types.get_group e3.gefrom_node graph.nodes in
+		    let nodeB =
+                      try Dep2pict_types.get_word e3.geto_node graph.nodes
+		      with Not_found ->  Dep2pict_types.get_group e3.geto_node graph.nodes in
+		    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+		    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+		    if (abs(a-b) >= abs(c-d))
+                    then ( 
+		      let first = min a b and
+			  second = min c d and
+			  third = max c d and
+			  fourth = max a b in
+                      (* Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
+		      let one = first <= second && second <= third && third <= fourth in
+		      let two = second <= first && first <= third && third <= fourth in
+		      one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
+		    ) 
+                    else ( 
+		      let first = min a b and
+			  second = min c d and
+			  third = max a b and
+			  fourth = max c d in
+		      let one = first <= second && second <= third && third <= fourth in
+		      let two = second <= first && first <= fourth && fourth <= third in
+		      one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
+		    )
+		  ) else ( 
+		    false
+		  )
+	        | _ -> false
+	      ) graph.edges in
+	    Edges.iter (fun e4 -> 
+	      match e4 with 
+	        | Group_edge e4 -> 
+		  e4.gelevel <- e4.gelevel +. 1.
+	        | _ ->()
+	    ) to_re_evaluate;
+	  );
+        (* e.gelabel <- Printf.sprintf "%f" e.gelevel;*)
+        | Word_edge e -> ()
+      ) edges2;
+
+    let edges3 = Dep2pict_types.tranform_edges_to_edges3 graph in
+    Edges3.iter ( 
+      fun e -> match e with
+        | Group_edge e ->
+	  if (e.gelevel > 0.)
+          then (
+	    let nodeA =
+              try Dep2pict_types.get_word e.gefrom_node graph.nodes
+	      with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+	    let nodeB =
+              try Dep2pict_types.get_word e.geto_node graph.nodes
+	      with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+	    let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+	    let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+	    let efrom = min c d in
+	    let eto = max c d in
+	    let need_down_step = ref true in
+	    Edges3.iter ( 
+	      fun e2 -> match e2 with
+	        | Group_edge e2 ->
+		  if (e2.geindex != e.geindex && e2.gelevel < 1.)
+                  then (
+		    let nodeA = 
+                      try Dep2pict_types.get_word e2.gefrom_node graph.nodes
+		      with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+		    let nodeB =
+                      try Dep2pict_types.get_word e2.geto_node graph.nodes
+		      with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+		    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+		    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+		    if (abs(a-b) <= abs(c-d)) then (
+		      let e2from = min a b in
+		      let e2to = max a b in
+		      if (efrom <= e2from)
+                      then (
+		        if (eto >= e2to)
+                        then need_down_step := false
+		      )
+		    )
+		  )
+	        | _ -> ()
+	    ) edges3;
+            
+	    Edges3.iter ( 
+	      fun e2 -> match e2 with
+	        | Group_edge e2 ->
+		  if (e2.geindex != e.geindex)
+                  then (
+		    let nodeA =
+                      try Dep2pict_types.get_word e2.gefrom_node graph.nodes
+		      with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
+		    let nodeB =
+                      try Dep2pict_types.get_word e2.geto_node graph.nodes
+		      with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
+		    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
+		    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
+		    if (c < d)
+                    then ( (* premier arc -> *)
+		      if (a > c && a < d && (b > d || b < c))
+                      then need_down_step :=false
+                      else 
+                        if (b > c && b < d && (a > d || a < c))
+                        then need_down_step := false
+		    ) else ( (* premier arc <- *)
+		      if (a < c && a > d && (b < d || b > c))
+                      then need_down_step := false
+                      else
+                        if (b < c && b > d && (a < d || a > c))
+                        then need_down_step := false
+		    );
+		  )
+	        | _ -> ()
+	    ) edges3;
+	    if (!need_down_step) 
+            then e.gelevel <- e.gelevel -. 1.
+	  )
+        | _ -> ()
+    ) edges3;
+    
+    (* Edges2.iter ( *)
+    (*   fun e -> *)
+    (*     match e with *)
+    (*         Group_edge e -> *)
+    (*           if (e.gelevel < 1.) then ( *)
+    (*             e.gelevel <- 1. *)
+    (*           ); *)
+    (*       (\* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*\) *)
+    (*       | _ -> () *)
+    (* ) edges2; *)
+    
+    (* Edges2.iter ( *)
+    (*   fun e -> *)
+    (*     match e with *)
+    (*         Group_edge e -> *)
+    (*           e.gelevel <- e.gelevel-.1.; *)
+    (*       (\* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*\) *)
+    (*       | _ -> () *)
+    (* ) edges2; *)
+
+    (* point de départ minimum des arcs *)
+    let min_height = ref 0. in
+    Nodes.iter
+      (fun n -> match n with 
+        | Word word -> 
+	  if (word.subword <> "")
+          then (
+	    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
+	    let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+	    if (List.length splitted > 1)
+            then (min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.))
+            else (min_height := max !min_height (word.wy+.h+.10.))
+	  ) 
+          else (min_height := max !min_height (word.wy+.10.))
+        | Group g -> min_height := max !min_height (g.gy+.10.);
+      ) graph.nodes;
+    
+    min_height := !min_height -. 5.;
+
+    (* decalage des arcs sur les noeuds + points *)
+    Edges2.iter (
+      fun e -> match e with 
+        | Word_edge e -> ()
+        | Group_edge e -> 
+	  let nodeA =
+            try Dep2pict_types.get_word e.gefrom_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+	  let nodeB =
+            try Dep2pict_types.get_word e.geto_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+	  let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  
+          (* si arc positif -> *)
+	  if (efrom < eto)
+          then (
+	    (* decalage à droite pour le noeud d'origine *)
+	    let tmp = Edges.filter
+              (fun ee -> match ee with 
+	        | Group_edge ee -> 
+		  let nodeA =
+                    try Dep2pict_types.get_word ee.gefrom_node graph.nodes
+		    with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
+		  let nodeB =
+                    try Dep2pict_types.get_word ee.geto_node graph.nodes
+		    with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
+		  let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  ee.gelevel > e.gelevel && ((eefrom == efrom && eeto > efrom) || (eeto == efrom && eefrom > efrom)) 
+	        | _ -> false
+	      ) graph.edges in
+	    let tmp = float_of_int (Edges.cardinal tmp) in
+
+	    (* decalage à gauche pour le noeud d'arrivée *)
+	    let tmp2 = Edges.filter
+              (fun ee -> match ee with 
+	        | Group_edge ee -> 
+		  let nodeA = 
+                    try Dep2pict_types.get_word ee.gefrom_node graph.nodes
+		    with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
+		  let nodeB = 
+                    try Dep2pict_types.get_word ee.geto_node graph.nodes
+		    with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
+		  let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+		  ee.gelevel > e.gelevel && ((eefrom == eto && eeto < eto) || (eeto == eto && eefrom < eto))
+	        | _ -> false
+	      ) graph.edges in
+	    let tmp2 = float_of_int (Edges.cardinal tmp2 +1) in
+	    begin match nodeA,nodeB with
+	      | Group w1, Word w2 ->
+	        e.gex1 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex2 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gey1 <- w1.gy-.w1.gheight+.1.;
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- 
+		  if (w2.subword <> "") 
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+		    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+		    if (List.length splitted > 1)
+                    then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w2.wy+.h+.4.)
+		  ) else (w2.wy+.4.)
+	      | Word w1, Group w2 ->
+	        e.gex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex3 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gex4 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gey1 <- 
+		  if (w1.subword <> "")
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+		    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+		    if (List.length splitted > 1)
+                    then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.1.)
+                    else (w1.wy+.h+.3.)
+                  )
+                  else (w1.wy+.3.);
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- w2.gy-.w2.gheight+.3.;
+	      | Group w1, Group w2 ->
+	        e.gex1 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex2 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex3 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gex4 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gey1 <- w1.gy-.w1.gheight+.1.;
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- w2.gy-.w2.gheight+.3.;
+	      | Word w1, Word w2 -> 
+	        e.gex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
+	        e.gex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
+	        e.gey1 <- 
+		  if (w1.subword <> "")
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+		    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+		    if (List.length splitted > 1)
+                    then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w1.wy+.h+.3.)
+                  ) else (w1.wy+.3.;);
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- 
+		  if (w2.subword <> "")
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+		    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+		    if (List.length splitted > 1)
+                    then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w2.wy+.h+.4.)
+		  ) else (w2.wy+.4.);
+	    end;
+	    
+	  ) 
+          else ( (* arc negatif <- *)
+	    (* decalage à gauche pour le noeud d'origine *)
+	    let tmp = Edges.filter (fun ee -> match ee with 
+	      | Group_edge ee -> 
+	        let nodeA =
+                  try Dep2pict_types.get_word ee.gefrom_node graph.nodes
+		  with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
+	        let nodeB =
+                  try Dep2pict_types.get_word ee.geto_node graph.nodes
+		  with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
+	        let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+	        let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+	        ee.gelevel > e.gelevel && ((efrom == eefrom && eeto < efrom) || (eefrom < efrom && efrom == eeto)) 
+	      | _ -> false
+	    ) graph.edges in
+	    let tmp = float_of_int (Edges.cardinal tmp +1) in
+	    (* decalage à droite pour le noeud d'arrivée *)
+	    let tmp2 = Edges.filter (fun ee -> match ee with 
+	      | Group_edge ee -> 
+	        let nodeA =
+                  try Dep2pict_types.get_word ee.gefrom_node graph.nodes
+		  with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
+	        let nodeB =
+                  try Dep2pict_types.get_word ee.geto_node graph.nodes
+		  with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
+	        let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+	        let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+	        ee.gelevel > e.gelevel && ((eefrom == eto && eeto > eto) || (eeto == eto && eefrom > eto) )
+	      | _ -> false
+	    ) graph.edges in
+	    let tmp2 = float_of_int (Edges.cardinal tmp2) in
+	    begin match nodeA,nodeB with
+	      | Group w1, Word w2 ->
+	        e.gex1 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex2 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gey1 <- w1.gy-.w1.gheight+.1.;
+	        
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <-
+		  if (w2.subword <> "") 
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+		    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+		    if (List.length splitted > 1)
+                    then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w2.wy+.h+.4.)
+		  ) else (w2.wy+.4.;)
+	      | Word w1, Group w2 ->
+	        e.gex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex3 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gex4 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gey1 <-
+		  if (w1.subword <> "") 
+                  then  (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+		    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+		    if (List.length splitted > 1) 
+                    then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.)
+                    else (w1.wy+.h+.3.)
+		  ) 
+                  else (w1.wy+.3.);
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- w2.gy-.w2.gheight+.3.;
+	      | Group w1, Group w2 ->
+	        e.gex1 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex2 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex3 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gex4 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gey1 <- w1.gy-.w1.gheight+.1.;
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <- w2.gy-.w2.gheight+.3.
+	      | Word w1, Word w2 ->
+	        e.gex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
+	        e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
+	        e.gey1 <- 
+		  if (w1.subword <> "")
+                  then  (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+		    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+		    if (List.length splitted > 1)
+                    then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w1.wy+.h+.3.)
+		  ) else (w1.wy+.3.);
+	        e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
+	        e.gey4 <-
+                  if (w2.subword <> "")
+                  then (
+		    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+		    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+		    if (List.length splitted > 1)
+                    then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
+                    else (w2.wy+.h+.4.)
+                  ) 
+                  else (w2.wy+.4.;)
+	    end
+	  )
+    ) edges2;
+
+    (* recentrage des arcs sur les mots *)
+    Edges2.iter (
+      fun e -> match e with 
+        | Word_edge e -> ()						
+        | Group_edge e -> 
+	  let nodeA =
+            try Dep2pict_types.get_word e.gefrom_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
+	  let nodeB =
+            try Dep2pict_types.get_word e.geto_node graph.nodes
+	    with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
+	  let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
+	  
+	  begin match nodeA,nodeB with
+	    | Word w1, Group w2 ->
+	      let diff1 = w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom - 1 in
+	      if (diff1 > 0)
+              then (
+	        let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
+	        e.gex1 <- e.gex1 -. (dec*.graph.hspace);
+	        e.gex2 <- e.gex2 -. (dec*.graph.hspace);
+	      ) 
+              else 
+                if (diff1 <= -1) 
+                then (
+                  let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
+		  e.gex1 <- e.gex1 +. (dec*.graph.hspace);
+		  e.gex2 <- e.gex2 +. (dec*.graph.hspace);
+	        );
+
+	      let diff2 = w2.gnb_edges_right - w2.gnb_edges_left - 1 in
+	      if (diff2 > 0)
+              then (
+	        let dec = (foi (w2.gnb_edges_right - w2.gnb_edges_left)) /. 2. -. 0.5 in
+	        e.gex3 <- e.gex3 -. (dec*.graph.hspace);
+	        e.gex4 <- e.gex4 -. (dec*.graph.hspace);
+	      ) else
+                if (diff2 <= -1)
+                then (
+		  let dec = (foi (w2.gnb_edges_left - w2.gnb_edges_right)) /. 2. +. 0.5 in
+		  e.gex3 <- e.gex3 +. (dec*.graph.hspace);
+		  e.gex4 <- e.gex4 +. (dec*.graph.hspace);
+	        );
+	    | Group g, Word w ->
+	      let diff1 = g.gnb_edges_right - g.gnb_edges_left - 1 in
+	      if (diff1 > 0)
+              then (
+	        let dec = (foi (g.gnb_edges_right - g.gnb_edges_left)) /. 2. -. 0.5 in
+	        e.gex1 <- e.gex1 -. (dec*.graph.hspace);
+	        e.gex2 <- e.gex2 -. (dec*.graph.hspace);
+	      ) 
+              else 
+                if (diff1 <= -1) 
+                then (
+                  let dec = (foi (g.gnb_edges_left - g.gnb_edges_right)) /. 2. +. 0.5 in
+		  e.gex1 <- e.gex1 +. (dec*.graph.hspace);
+		  e.gex2 <- e.gex2 +. (dec*.graph.hspace);
+	        );
+	      let diff2 = w.wnb_edges_right_bottom - w.wnb_edges_left_bottom - 1 in
+	      if (diff2 > 0)
+              then (
+	        let dec = (foi (w.wnb_edges_right_bottom - w.wnb_edges_left_bottom)) /. 2. -. 0.5 in
+	        e.gex3 <- e.gex3 -. (dec*.graph.hspace);
+	        e.gex4 <- e.gex4 -. (dec*.graph.hspace);
+	      ) 
+              else 
+                if (diff2 <= -1)
+                then (
+		  let dec = (foi (w.wnb_edges_left_bottom - w.wnb_edges_right_bottom)) /. 2. +. 0.5 in
+		  e.gex3 <- e.gex3 +. (dec*.graph.hspace);
+		  e.gex4 <- e.gex4 +. (dec*.graph.hspace);
+	        );
+	    | Group g1, Group g2 ->
+	      let diff1 = g1.gnb_edges_right - g1.gnb_edges_left - 1 in
+	      if (diff1 > 0)
+              then (
+	        let dec = (foi (g1.gnb_edges_right - g1.gnb_edges_left)) /. 2. -. 0.5 in
+	        e.gex1 <- e.gex1 -. (dec*.graph.hspace);
+	        e.gex2 <- e.gex2 -. (dec*.graph.hspace);
+	      ) 
+              else 
+                if (diff1 <= -1) 
+                then (
+		  let dec = (foi (g1.gnb_edges_left - g1.gnb_edges_right)) /. 2. +. 0.5 in
+		  e.gex1 <- e.gex1 +. (dec*.graph.hspace);
+		  e.gex2 <- e.gex2 +. (dec*.graph.hspace);
+	        );
+	      let diff2 = g2.gnb_edges_right - g2.gnb_edges_left - 1 in
+	      if (diff2 > 0)
+              then (
+	        let dec = (foi (g2.gnb_edges_right - g2.gnb_edges_left)) /. 2. -. 0.5 in
+	        e.gex3 <- e.gex3 -. (dec*.graph.hspace);
+	        e.gex4 <- e.gex4 -. (dec*.graph.hspace);
+	      )
+              else 
+                if (diff2 <= -1)
+                then (
+		  let dec = (foi (g2.gnb_edges_left - g2.gnb_edges_right)) /. 2. +. 0.5 in
+		  e.gex3 <- e.gex3 +. (dec*.graph.hspace);
+		  e.gex4 <- e.gex4 +. (dec*.graph.hspace);
+	        );
+	    | Word w1, Word w2 ->
+	      let diff1 = w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom - 1 in
+	      if (diff1 > 0)
+              then (
+	        let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
+	        e.gex1 <- e.gex1 -. (dec*.graph.hspace);
+	        e.gex2 <- e.gex2 -. (dec*.graph.hspace);
+	      ) 
+              else 
+                if (diff1 <= -1)
+                then (
+		  let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
+		  e.gex1 <- e.gex1 +. (dec*.graph.hspace);
+		  e.gex2 <- e.gex2 +. (dec*.graph.hspace);
+	        );
+	      let diff2 = w2.wnb_edges_right_bottom - w2.wnb_edges_left_bottom - 1 in
+	      if (diff2 > 0)
+              then (
+	        let dec = (foi (w2.wnb_edges_right_bottom - w2.wnb_edges_left_bottom)) /. 2. -. 0.5 in
+	        e.gex3 <- e.gex3 -. (dec*.graph.hspace);
+	        e.gex4 <- e.gex4 -. (dec*.graph.hspace);
+	      ) 
+              else
+                if (diff2 <= -1)
+                then (
+		  let dec = (foi (w2.wnb_edges_left_bottom - w2.wnb_edges_right_bottom)) /. 2. +. 0.5 in
+		  e.gex3 <- e.gex3 +. (dec*.graph.hspace);
+		  e.gex4 <- e.gex4 +. (dec*.graph.hspace);
+	        );
+	  end;
+	  let sign = if (efrom < eto) then 1. else -.1. in
+	  res := !res^"<marker id=\"markerendgroup_"^(soi e.geindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
+	  res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.gecolor^";\"/>\n";
+	  res := !res^"</marker>\n";
+	  if (e.gelabel<>"")
+          then (
+	    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.gelabel in
+	    res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
+	      !res
+	      (if (e.gelabel_align==0)
+               then (
+	         (transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
+	       ) 
+               else 
+                  if (e.gelabel_align==1)
+                  then ((transform_float e.gex3))
+                  else 
+                    if (e.gelabel_align== 2)
+                    then ((transform_float e.gex1))
+                    else ((transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg)))
+              )
+	      (transform_float (e.gey2+.h+.8.))
+	      e.geforecolor
+	      graph.edge_label_size
+	      graph.fontname
+	      (if (e.gelabel_align==0) then ( "middle" ) else if (e.gelabel_align==1) then ( "end" ) else if (e.gelabel_align== 2) then ( "start" ) else ( "middle" ))
+	      (if (e.gelabel_align==0) then ( "center" ) else if (e.gelabel_align==1) then ( "right" ) else if (e.gelabel_align== 2) then ( "left" ) else ( "center" ))
+	      (svg_escape e.gelabel)
+	  );
+	  res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
+	    (if e.georiented then Printf.sprintf "marker-end:url(#markerendgroup_%i);" e.geindex else "")
+            (match e.gestyle with
+              | "dot" -> "stroke-dasharray:1,1;"
+              | "dash" -> "stroke-dasharray:3,1;"
+              | _ -> "")
+            e.gecolor 
+	    (transform_float e.gex1)
+	    (transform_float e.gey1)
+	    (transform_float e.gex2 )
+	    (transform_float (e.gey2+.4.))
+	    (transform_float (e.gex2+.(1.*.sign)) )
+	    (transform_float (e.gey2+.6.))
+	    (transform_float (e.gex2+.(3.*.sign)) )
+	    (transform_float (e.gey2+.7.))
+	    (transform_float (e.gex3-.(3.*.sign)) )
+	    (transform_float (e.gey3+.7.))
+	    (transform_float (e.gex3-.(1.*.sign)) )
+	    (transform_float (e.gey3+.6.))
+	    (transform_float e.gex3 )
+	    (transform_float (e.gey3+.4.))
+	    (transform_float e.gex4)
+	    (transform_float e.gey4);
+    ) edges2;
+    !res
+      
+  (* ----------------------------------------------------------------------------- *)                     
+  let graph_to_svg graph =
+    let nodes = nodes_to_svg graph in
+    let edges = words_edges_to_svg graph in
+    words_edges_to_svg_bottom graph;
+    let edges2 = groups_edges_to_svg graph in
+    let (height,width,trans_y,trans_x) = get_dimension graph in
+    let scale = (float_of_int graph.scale) /. 100. in
+    ("<?xml version=\"1.0\" standalone=\"no\"?>\n"
+     ^"<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n"
+     ^"\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n"
+     ^"<!-- Created with dep2pict "^VERSION^" -->\n"
+     ^"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\">\n"
+     ^"<rect x=\"0\" y=\"0\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\" style=\"fill:"^(graph.background)^";fill-opacity:"^(transform_float graph.opacity)^";\" />\n"
+     ^"<g  transform=\"translate("^transform_float(trans_x*.scale)^","^transform_float(trans_y*.scale)^") scale("^transform_float(scale)^","^transform_float(scale)^")\">\n"
+     ^nodes^"\n"
+     ^edges^"\n"
+     ^edges2^"\n"
+     ^"</g>\n"
+     ^"</svg>",
+     width*.scale,
+     height*.scale +. 2.
     )
 
-	let first_level_top_to_add = ref 0.
-	
-	let nodes_placement graph =
-		let x_orig = ref (0.+.graph.margin_left) in
-		Nodes.iter (fun n ->
-			match n with
-				| Word word ->
-					let max_width = ref 0. in
-					let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
-					let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-					let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
-					List.iter ( fun s ->
-						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
-						max_width := max !max_width w;
-					) splitted;
-					List.iter ( fun s ->
-						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
-(*						Printf.printf "%s -> %f\n%!" s w;*)
-						max_width := max !max_width w;
-					) splitted2;
-					let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
-(*					let (w2,h2,d2) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in*)
-					word.wwidth <- !max_width ;
-					if (List.length splitted > 1) then (
-						word.wheight <- (float_of_int (List.length splitted) *. (h+.2.));
-						word.wy <- -1.*.d+.1. +. (float_of_int (List.length splitted-1) *. (h+.2.));
-					) else (
-						word.wheight <- h;
-						word.wy <- -1.*.d+.1.;
-					);
-(*					if (List.length splitted2 > 1) then ( *)
-(*						word.wheight <- word.wheight +. (float_of_int (List.length splitted2) *. (h2+.2.));*)
-(*						word.wy <- word.wy +. (float_of_int (List.length splitted2) *. (h2+.2.));*)
-(*					);*)
-					word.wx <- !x_orig;
-					x_orig := !x_orig +. graph.word_spacing +. word.wwidth;
-				| Group g -> ()
-		) graph.nodes
-		
-	let get_dimension graph = 
-		let max_width = ref (0.+.graph.margin_left) in
-		let max_height = ref 0. in
-		let max_height2 = ref 0. in
-		let trans_y = ref 0. in
-		let trans_x = ref 0. in
-(*		let first_subword = ref true in*)
-		let first_subword2 = ref true in
-		Nodes.iter (fun n ->
-			match n with
-				| Word word ->
-					max_width := !max_width +. graph.word_spacing +. word.wwidth;
-					
-					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
-					let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
-					max_height := max !max_height (float_of_int (List.length splitted) *. (h+.2.));
-					trans_y := max !trans_y h;
-					
-					let top = (float_of_int (List.length splitted) *. (h+.2.)) in
-					
-					if (word.subword <> "") then (
-						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-(*						Printf.printf "%s\n%!" word.original_subword;*)
-						let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-						let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
-						max_height := max !max_height (top +. hght +. d);
-					)
-				| Group g -> 
-					max_width := max !max_width (g.gx+.g.gwidth+.20.);
-					if (g.gx < 0.) then (
-						max_width := !max_width +. abs_f(g.gx);
-						trans_x := !trans_x +. abs_f(g.gx) +.1.;
-					);
-					if (g.gsubword <> "" && !first_subword2) then (
-						first_subword2 := false;
-						let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
-						max_height2 := max !max_height2 (h +. d +. 5.);
-					);
-					if (g.gsubword = "") then (
-						max_height2 := max !max_height2 (7.);
-					);
-		) graph.nodes;
-		
-		max_height := !max_height +. !max_height2;
-		
-		let max_level = ref (-1.) in
-		let edge_label = ref "" in
-		let y_max = ref 0. in
-		Edges.iter (fun e ->
-			match e with
-				| Word_edge e -> 
-					if (e.wetop) then (
-						let old = !max_level in
-						max_level := max !max_level e.welevel;
-						if (old != !max_level) then (
-							edge_label := e.welabel;
-							y_max := (-1.*.e.wey2) -. (-1.*.e.wey1);
-						)
-					)
-				| Group_edge e -> ()
-		) graph.edges;
-		
-		if (!max_level > 0.) then (
-			let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
-			max_height := !max_height +. (!y_max) +. h +. d +. 2.;
-			trans_y := !trans_y +. !y_max +. h +.d +. 2.;
-		);
-		
-		let max_level = ref (-1.) in
-		let edge_label = ref "" in
-		let y_max = ref 0. in
-		Edges.iter (fun e ->
-			match e with
-				| Word_edge e -> ()					
-				| Group_edge e -> 
-					let old = !max_level in
-					max_level := max !max_level e.gelevel;
-					if (old != !max_level) then (
-						edge_label := e.gelabel;
-						y_max := e.gey2-.(!max_height-. !trans_y);
-					)
-		) graph.edges;
-		if (!max_level >= 0. ) then (
-			let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
-			let tmp = !max_height +. !y_max in
-			max_height :=  tmp +. h +. d +. 10.;
-		);
-		
-		max_width := !max_width -. graph.word_spacing +. graph.margin_right;
-		
-		max_height := !max_height +. !first_level_top_to_add;
-		trans_y := !trans_y +. !first_level_top_to_add;
-		
-		(	!max_height +. graph.margin_top +. graph.margin_bottom,
-			!max_width+.2.,
-			!trans_y +. graph.margin_top,
-			!trans_x
-		)
-			
-			
-	let proceed dep_string = 
-		try
-			Dep2pict_global.reinit();
-			first_level_top_to_add := 0.;
-			let lexbuf =  Lexing.from_string dep_string in
-			let graph = Deppars.main Deplex.main lexbuf in
-			nodes_placement graph;
-			graph
-		with Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict : Can't parse dep file")])	
-			| Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
-	
-	
-	
-	let nodes_to_svg graph = 
-		let res = ref "" in
-		Nodes.iter (fun n ->
-			match n with
-				| Group g -> 
-					let local_nodes = Nodes.filter (fun n -> match n with Word n -> List.mem n.windex g.gnodes | _ -> false) graph.nodes in
-					let max_height = ref 0. in 
-					let top = ref 0. in
-					Nodes.iter (fun n ->
-						match n with
-							| Word word ->
-								let (_,h2,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
-								let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
-								if (word.subword <> "") then ( 
-									let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-									let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-									top := max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
-									max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
-								) else ( 
-									max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.);
-								)
-							| _ -> failwith "Error"
-					) local_nodes;
-					let first_node = match Nodes.min_elt local_nodes with Word w -> w | Group g -> failwith "Error2" in
-					let last_node = match Nodes.max_elt local_nodes with Word w -> w | Group g -> failwith "Error3" in
-					let (fst_pt_x,fst_pt_y) = (first_node.wx-.2.,first_node.wy+.2.+. !top+.5.) in
-					let (snd_pt_x,snd_pt_y) = (first_node.wx-.2.,-1.*.(!max_height)-.2.+. !top+.5.) in
-					let (thd_pt_x,thd_pt_y) = (last_node.wx+.last_node.wwidth+.5.,-1.*.(!max_height)-.2.+. !top+.5.) in
-					let (fth_pt_x,fth_pt_y) = (last_node.wx+.last_node.wwidth+.5.,first_node.wy+.2.+. !top+.5.) in
-					g.gx <- fst_pt_x;
-					g.gy <- fst_pt_y +.4.;
-					g.gwidth <- fth_pt_x -. fst_pt_x;
-					if (g.gsubword<>"" || g.gsupword<>"") then (
-						let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
-						let splitted = Str.split (Str.regexp "#") (svg_escape g.gsubword) in
-						let h99 = float_of_int (List.length splitted) *. (h+.2.)  in
-						
-						let (hsup,x1,y1,x2,y2) = if (g.gsupword<>"" && graph.supgroup_size<>0) then (
-							let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
-							let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
-							let h = float_of_int (List.length splitted) *. (h+.2.)  in
-							
-							
-							
-							(h , fth_pt_x , snd_pt_y , fst_pt_x , snd_pt_y)
-						) else (
-							(0., fth_pt_x , fst_pt_y+.2. , fth_pt_x , fst_pt_y+.2.)
-						) in
-						
-						let y = snd_pt_y -. hsup in
-						
-						first_level_top_to_add := max !first_level_top_to_add hsup;
-						
-						if (g.gsubword<>"") then (
-						res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s,%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor  g.gbackground
-					(* * *)	(transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.))
-					(* | *)	(transform_float snd_pt_x) (transform_float (y+.2.))
-					(* / *)	(transform_float (snd_pt_x+.2.)) (transform_float y)
-					(* - *)	(transform_float (thd_pt_x-.2.)) (transform_float y)
-					(* \ *)	(transform_float thd_pt_x) (transform_float (y+.2.))
-					(* | *)	(transform_float x1) (transform_float y1)
-					
-					(* <- *)(transform_float x2) (transform_float y2)
-					(* -> *)(transform_float x1) (transform_float y1)
-					(* | *) (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.))
-					
-					(* <- *)(transform_float fst_pt_x) (transform_float (fst_pt_y+.2.))
-					(* -> *)(transform_float fth_pt_x) (transform_float (fst_pt_y+.2.))
-					(* | *) (transform_float fth_pt_x) (transform_float (fth_pt_y+.h99+.3.))
-					(* / *)	(transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.))
-					(* - *)	(transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.))
-					(* \ *)	(transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.));
-					(* * *)
-					
-						) else (
-						res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor  g.gbackground
-					(* * *)	(transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.))
-					(* | *)	(transform_float snd_pt_x) (transform_float (y+.2.))
-					(* / *)	(transform_float (snd_pt_x+.2.)) (transform_float y)
-					(* - *)	(transform_float (thd_pt_x-.2.)) (transform_float y)
-					(* \ *)	(transform_float thd_pt_x) (transform_float (y+.2.))
-					(* | *)	(transform_float x1) (transform_float y1)
-					
-					(* <- *)(transform_float x2) (transform_float y2)
-					(* -> *)(transform_float x1) (transform_float y1)
-					(* | *) (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.))
-					
-					(* | *) (transform_float fth_pt_x) (transform_float (fth_pt_y+.h99+.3.))
-					(* / *)	(transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.))
-					(* - *)	(transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.))
-					(* \ *)	(transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.));
-					(* * *)
-						);
-						if (g.gsupword<>"") then (
-							let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
-							res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
-								!res
-								(transform_float (g.gx+.g.gwidth/.2.)) (transform_float (y+.h))
-								"black"
-								graph.supgroup_size
-								graph.fontname
-								(
-									let res = ref "" in
-									let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
-									if (List.length splitted > 1) then (
-										let i = ref 0 in
-										List.iter (fun s ->
-											if (!i==0) then (
-												res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n"
-											) else (
-												res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n"									
-											);
-											incr i;
-										) splitted;
-									) else ( res := (svg_escape g.gsupword); );
-									!res
-								);
-						);
-						
-						
-						res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
-							!res
-							(transform_float (g.gx+.g.gwidth/.2.)) (transform_float (g.gy+.h-.2.))
-							"black"
-							graph.subgroup_size
-							graph.fontname
-							(let res = ref "" in
-							if (List.length splitted > 1) then (
-								let i = ref 0 in
-								List.iter (fun s ->
-									if (!i==0) then (
-										res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n"
-									) else (
-										res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n"									
-									);
-									incr i;
-								) splitted;
-							) else ( res := (svg_escape g.gsubword); );
-							!res
-							);
-						g.gy <- fst_pt_y+.h99+.4.;
-					) else (
-						res := Printf.sprintf "%s<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n" !res g.gbordercolor  g.gbackground
-							(transform_float fst_pt_x) (transform_float (fst_pt_y+.3.))
-							(transform_float snd_pt_x) (transform_float (snd_pt_y+.2.))
-							(transform_float (snd_pt_x+.2.)) (transform_float snd_pt_y)
-							(transform_float (thd_pt_x-.2.)) (transform_float thd_pt_y)
-							(transform_float thd_pt_x) (transform_float (thd_pt_y+.2.))
-							(transform_float fth_pt_x) (transform_float (fth_pt_y+.3.))
-							(transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.5.))
-							(transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.5.))
-							(transform_float fst_pt_x) (transform_float (fst_pt_y+.3.))
-					)
-				| _ -> ()
-		) graph.nodes;
-		Nodes.iter (fun n ->
-			match n with
-				| Word w -> 
-					let splitted = Str.split (Str.regexp "#") (svg_escape w.text) in
-					let (ww,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
-					res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" %s style=\"%sfill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center;\">\n%s</text>\n"
-						!res
-						(transform_float(w.wx+.w.wwidth/.2.) )
-						(transform_float(w.wy -. (float_of_int (List.length splitted-1) *. (h+.2.))))
-						(if (w.italic) then (
-							"font-style=\"italic\""
-						) else (
-							""
-						))
-						(if (w.bold) then (
-							"font-weight:bold;"
-						) else (
-							""
-						))
-						w.forecolor
-						graph.word_size
-						graph.fontname
-						(
-						let res = ref "" in
-						if (List.length splitted > 1) then (
-							let i = ref 0 in
-							List.iter (fun s ->
-								if (!i==0) then (
-									res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\">"^s^"</tspan>\n";								
-								) else (
-									res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\">"^s^"</tspan>\n";
-								);
-								incr i;
-							) splitted
-						) else (
-							res := (svg_escape w.text)
-						);
-						!res)
-						;
-					if (w.subword <> "") then (
-						let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w.subword in
-						res := !res ^ "<text x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" y=\""^(transform_float (w.wy+.2.+.h))^"\" style=\"fill:"^w.subcolor^";font-size:"^(string_of_int graph.subword_size)^"px;font-family:"^graph.fontname^";text-anchor:middle;text-align:center\">"^
-						(let res = ref "" in
-						let splitted = Str.split (Str.regexp "#") (svg_escape w.original_subword) in
-						if (List.length splitted > 1) then (
-							let i = ref 0 in
-							List.iter (fun s ->
-								let splitted2 = Str.split (Str.regexp ":C:") s in
-								let (s,color) = if (List.length splitted2 > 1) then (
-									(List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");
-								) else (
-									(s,"")
-								) in
-								if (!i==0) then (
-									res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\""^color^">"^s^"</tspan>\n";								
-								) else (
-									res := !res^"<tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n";
-								);
-								incr i;
-							) splitted
-						) else (
-							let splitted2 = Str.split (Str.regexp ":C:") (svg_escape w.subword) in
-							let (s,color) = if (List.length splitted2 > 1) then (
-								(List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");
-							) else (
-								(svg_escape w.subword,"")
-							) in
-								res := !res^"<tspan "^color^">"^s^"</tspan>\n";			
-						);
-						!res)^"</text>\n"
-					)
-				| _ -> ()
-		) graph.nodes;
-		!res
-		
-	let recalculate_index graph = 
-		Nodes.iter (
-			fun n ->
-				match n with
-					| Word w ->
-						w.windex_x <- truncate (w.wx +. (w.wwidth/.2.))
-					| Group g ->
-						g.gindex_x <- truncate (g.gx +. (g.gwidth/.2.))
-		) graph.nodes
-		
-	let words_edges_to_svg graph = 
-		recalculate_index graph;
-		let res = ref "" in
-		Edges.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> 
-						(* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
-						let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
-						let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
-						if (e.wefrom_node < e.weto_node) then (
-							begin match nodeA with
-								| Word w -> 
-									w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;	
-								| _ -> ()
-							end;
-							begin match nodeB with
-								| Word w -> 
-									w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;	
-								| _ -> ()
-							end;
-						) else (
-							begin match nodeA with
-								| Word w -> 
-									w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;	
-								| _ -> ()
-							end;
-							begin match nodeB with
-								| Word w -> 
-									w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;	
-								| _ -> ()
-							end;
-						);
-						
-						(* calcul du nombre d'arc en dessous du courant *)
-						Edges.iter (fun e2 ->
-							match e2 with 
-								| Word_edge e2 ->
-									if (e2.weindex != e.weindex) then (
-										if (e.wefrom_node < e.weto_node) then ( (* premier arc -> *)
-											if (e2.wefrom_node < e2.weto_node) then ( (* deuxieme arc -> *)
-												let _1 = e.wefrom_node
-												and _2 = e2.wefrom_node
-												and _3 = e2.weto_node
-												and _4 = e.weto_node in
-												if (_1<=_2 && _3<=_4) then
-													e.welevel <- max e.welevel (e2.welevel+.1.)
-											) else if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
-												let _1 = e.wefrom_node
-												and _2 = e2.weto_node
-												and _3 = e2.wefrom_node
-												and _4 = e.weto_node in
-												if (_1<=_2 && _3<=_4) then
-													e.welevel <- max e.welevel (e2.welevel+.1.)
-											)
-										) else if (e.wefrom_node > e.weto_node) then ( (* premier arc <- *)
-											if (e2.wefrom_node < e2.weto_node) then ( (* deuxieme arc -> *)
-												let _1 = e.weto_node
-												and _2 = e2.wefrom_node
-												and _3 = e2.weto_node
-												and _4 = e.wefrom_node in
-												if (_1<=_2 && _3<=_4) then
-													e.welevel <- max e.welevel (e2.welevel+.1.)
-											) else if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
-												let _1 = e.weto_node
-												and _2 = e2.weto_node
-												and _3 = e2.wefrom_node
-												and _4 = e.wefrom_node in
-												if (_1<=_2 && _3<=_4) then
-													e.welevel <- max e.welevel (e2.welevel+.1.)
-											)
-										);
-										if (e.welevel < 1.) then (
-											e.welevel <- 1.
-										);
-									);
-								| _ -> ()
-						) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-(*						Printf.printf "from : %d; to : %d; level : %d<br/>%!" e.wefrom_node e.weto_node e.welevel;*)
-					| Group_edge e -> ()
-		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-		let compare_edges a b = 
-		match a,b with
-			| Word_edge w1, Word_edge w2 -> 
-				let x = abs (w1.wefrom_node-w1.weto_node)
-				and y = abs (w2.wefrom_node-w2.weto_node)
-				in if (x!=y) then (
-					compare x y
-				) else if (w1.wefrom_node != w2.wefrom_node) then (
-					compare w1.wefrom_node w2.wefrom_node
-				) else if (w1.weto_node != w2.weto_node) then (
-					compare w1.weto_node w2.weto_node				
-				) else (
-					1
-				)
-			| Word_edge w, Group_edge g -> 0
-			| Group_edge g, Word_edge w -> 0
-			| Group_edge g1, Group_edge g2 -> 0
-		in
-		Edges.iter ( 
-			fun e ->
-			match e with
-				Word_edge e ->
-					let level = ref 0 in
-					Edges.iter (fun e2 ->
-						match e2 with 
-							| Word_edge e2 ->
-								if (e2.weindex != e.weindex) then ( 
-									(* calcul des niveaux pour les arcs croisés *)
-									let a = e2.wefrom_node
-									and b = e2.weto_node in
-									let c = e.wefrom_node
-									and d = e.weto_node in
-									if (c < d) then ( (* premier arc -> *)
-										if (a > c && a < d && (b > d || b < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-											e.welevel <- e2.welevel +.1.;
-											incr level;
-										) else if (b > c && b < d && (a > d || a < c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-											e.welevel <- e2.welevel +.1.;
-											incr level;
-										)
-									) else ( (* premier arc <- *)
-										if (a < c && a > d && (b < d || b > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-											e.welevel <- e2.welevel +.1.;
-											incr level;
-										) else if (b < c && b > d && (a < d || a > c) && (truncate (e.welevel*.10.)) == (truncate (e2.welevel*.10.))) then ( 
-											e.welevel <- e2.welevel +.1.;
-											incr level;
-										)
-									);
-								);
-							| _ -> ()
-					) (Edges.filter (fun ee -> match ee with Word_edge eee -> eee.wetop && (compare_edges (Word_edge eee) (Word_edge e) == -1)  | _ -> false) graph.edges);
+  (* ----------------------------------------------------------------------------- *)
+  (*******************************************)
+  (** TO SVG                                 *)
+  (*******************************************)
+  let handle svg_fct = 
+    try svg_fct () with
+      | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
+      | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
+      | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
+      | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
 
-(*					Printf.printf "from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
-					if (!level > 0) then (
-						let to_re_evaluate () = Edges.filter ( fun ex ->
-							match ex with 
-								| Word_edge e3 -> 
-								  (* l'arc est en dessous de l'arc testé *)
-									if (e3.wetop && e3.weindex != e.weindex && e3.welevel >= e.welevel) then (
-(*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.wefrom_node e3.weto_node e3.welevel;*)
-										if (abs(e3.wefrom_node-e3.weto_node) >= abs(e.wefrom_node-e.weto_node)) then (
-											let first = min e3.wefrom_node e3.weto_node and
-											second = min e.wefrom_node e.weto_node and
-											third = max e.wefrom_node e.weto_node and
-											fourth = max e3.wefrom_node e3.weto_node in
-(*											Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
-											let one = first <= second && second <= third && third <= fourth in
-											let two = second <= first && first <= third && third <= fourth in
-											one || two && (truncate e.welevel) <= (truncate e3.welevel)
-										) else ( (* l'arc est au dessus de l'arc testé *)
-											let first = min e3.wefrom_node e3.weto_node and
-											second = min e.wefrom_node e.weto_node and
-											third = max e3.wefrom_node e3.weto_node and
-											fourth = max e.wefrom_node e.weto_node in
-											let one = first <= second && second <= third && third <= fourth in
-											let two = second <= first && first <= fourth && fourth <= third in
-											one || two && (truncate e.welevel) <= (truncate e3.welevel)
-										)
-									) else (
-										false
-									)
-								| _ -> false
-						) graph.edges in
-						Edges.iter (fun e4 -> 
-							match e4 with 
-								| Word_edge e4 -> 
-									e4.welevel <- e4.welevel +. 1.
-								| _ ->()
-						) (to_re_evaluate ());
-					);
-(*					e.welabel <- Printf.sprintf "%f" e.welevel;*)
-				| Group_edge e -> ()
-		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-		
-		
-		Edges.iter ( 
-			fun e ->
-			match e with
-				Word_edge e ->
-					if (e.welevel < 1.) then (
-						e.welevel <- 1.
-					);
-					(* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)
-				| _ -> ()
-		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
+  let fromXmlFileToSvgFile input output n = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let xml_string = Dep2pict_utils.readFile input in 
+        let graph = Dep2pict_Xml_Parser.parse xml_string n in
+        nodes_placement graph;
+        let (svg,width,height) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )
+
+  let fromDepFileToSvgFile input output = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = Dep2pict_utils.readFile input in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )	
+      
+  let fromXmlFileToSvgString input n = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let xml_string = Dep2pict_utils.readFile input in 
+        let graph = Dep2pict_Xml_Parser.parse xml_string n in
+        nodes_placement graph;
+        let (svg,width,height) = graph_to_svg graph in
+        svg
+      )	
+      
+  let fromDepFileToSvgString input =
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = Dep2pict_utils.readFile input in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        svg
+      )	
+
+  let fromXmlStringToSvgFile input output n = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let graph = Dep2pict_Xml_Parser.parse input n in
+        nodes_placement graph;
+        let (svg,width,height) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )	
+
+  let fromDepStringToSvgFile input output = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = input in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )	
+      
+  let fromXmlStringToSvgString input output n = 
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let graph = Dep2pict_Xml_Parser.parse input n in
+        nodes_placement graph;
+        let (svg,width,height) = graph_to_svg graph in
+        svg
+      )	
+      
+  let fromDepStringToSvgString input =
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = input in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        svg
+      )	
+
+  let fromConllFileToSvgFile ?(lemma=true) ?(fs=true) input output =
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = from_conll ~lemma ~fs input in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )	
 
 
-		(* decalage des arcs sur les noeuds *)
-		Edges.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> 
-						let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
-						let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
-						
-(*						Printf.printf "[DEBUG] from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
-						(* si arc positif -> *)
-						if (e.wefrom_node < e.weto_node) then (
-							(* decalage à droite pour le noeud d'origine *)
-							let tmp = Edges.filter (fun ee -> match ee with 
-								| Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.wefrom_node && ee.weto_node > e.wefrom_node) || (ee.weto_node == e.wefrom_node && ee.wefrom_node > e.wefrom_node)) 
-								| _ -> false
-							) graph.edges in
-							let tmp = float_of_int (Edges.cardinal tmp) in
-							(* decalage à gauche pour le noeud d'arrivée *)
-							let tmp2 = Edges.filter (fun ee -> match ee with 
-								| Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.weto_node && ee.weto_node < e.weto_node) || (ee.weto_node == e.weto_node && ee.wefrom_node < e.weto_node))
-								| _ -> false
-							) graph.edges in
-							let tmp2 = float_of_int (Edges.cardinal tmp2 +1) in
-							begin match nodeA,nodeB with
-								| Word w1, Word w2 ->
-									e.wex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.wex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.wex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.wex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.wey1 <- w1.wy-.w1.wheight-.1. -. !first_level_top_to_add;
-									e.wey2 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
-									e.wey3 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
-									e.wey4 <- w2.wy-.w2.wheight-.1. -. !first_level_top_to_add;
-								| _,_ -> ()
-							end;
-							
-						) else ( (* arc <- *)
-							(* decalage à gauche pour le noeud d'origine *)
-							let tmp = Edges.filter (fun ee -> match ee with 
-								| Word_edge ee -> ee.welevel > e.welevel && ((e.wefrom_node == ee.wefrom_node && ee.weto_node < e.wefrom_node) || (ee.wefrom_node < e.wefrom_node && e.wefrom_node == ee.weto_node)) 
-								| _ -> false
-							) graph.edges in
-							let tmp = float_of_int (Edges.cardinal tmp +1) in
-							(* decalage à droite pour le noeud d'arrivée *)
-							let tmp2 = Edges.filter (fun ee -> match ee with 
-								| Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node == e.weto_node && ee.weto_node > e.weto_node) || (ee.weto_node == e.weto_node && ee.wefrom_node > e.weto_node) )
-								| _ -> false
-							) graph.edges in
-							let tmp2 = float_of_int (Edges.cardinal tmp2) in
-							begin match nodeA,nodeB with
-								| Word w1, Word w2 ->
-									e.wex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.wex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.wex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.wex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.wey1 <- w1.wy-.w1.wheight-.1. -. !first_level_top_to_add;
-									e.wey2 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
-									e.wey3 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
-									e.wey4 <- w2.wy-.w2.wheight-.1. -. !first_level_top_to_add;
-								| _,_ -> ()
-							end;
-						);
-					| Group_edge e -> ()
-		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-		(* recentrage des arcs sur les mots *)
-		Edges.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> 
-						let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
-						let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
-						begin match nodeA,nodeB with
-							| Word w1, Word w2 ->
-(*								let c1 = w1.wx+.w1.wwidth/.2. in*)
-								let diff1 = w1.wnb_edges_right_top - w1.wnb_edges_left_top - 1 in
-								if (diff1 > 0) then (
-									let dec = (foi (w1.wnb_edges_right_top - w1.wnb_edges_left_top)) /. 2. -. 0.5 in
-									e.wex1 <- e.wex1 -. (dec*.graph.hspace);
-									e.wex2 <- e.wex2 -. (dec*.graph.hspace);
-								) else if (diff1 <= -1) then (
-									let dec = (foi (w1.wnb_edges_left_top - w1.wnb_edges_right_top)) /. 2. +. 0.5 in
-									e.wex1 <- e.wex1 +. (dec*.graph.hspace);
-									e.wex2 <- e.wex2 +. (dec*.graph.hspace);
-								);
-(*								let c2 = w2.wx+.w2.wwidth/.2. in*)
-								let diff2 = w2.wnb_edges_right_top - w2.wnb_edges_left_top - 1 in
-								if (diff2 > 0) then (
-									let dec = (foi (w2.wnb_edges_right_top - w2.wnb_edges_left_top)) /. 2. -. 0.5 in
-									e.wex3 <- e.wex3 -. (dec*.graph.hspace);
-									e.wex4 <- e.wex4 -. (dec*.graph.hspace);
-								) else if (diff2 <= -1) then (
-									let dec = (foi (w2.wnb_edges_left_top - w2.wnb_edges_right_top)) /. 2. +. 0.5 in
-									e.wex3 <- e.wex3 +. (dec*.graph.hspace);
-									e.wex4 <- e.wex4 +. (dec*.graph.hspace);
-								);
-							| _,_ -> ()
-						end;
-						let sign = if (e.wefrom_node < e.weto_node) then 1. else -.1. in
-						res := !res^"<marker id=\"markerendword_"^(soi e.weindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
-						res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.wecolor^";\"/>\n";
-						res := !res^"</marker>\n";
-						if (e.welabel<>"") then (
-(*							let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.welabel in*)
-							res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
-							!res
-							( if (e.welabel_align==0) then (
-								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
-							) else if (e.welabel_align==1) then (
-								(transform_float e.wex3)
-							) else if (e.welabel_align== 2) then (
-								(transform_float e.wex1)
-							) else (
-								(transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg) )
-							))
-							(transform_float (e.wey2-.2.))
-							e.weforecolor
-							graph.edge_label_size
-							graph.fontname
-							(if (e.welabel_align==0) then ( "middle" ) else if (e.welabel_align==1) then ( "end" ) else if (e.welabel_align== 2) then ( "start" ) else ( "middle" ))
-							(if (e.welabel_align==0) then ( "center" ) else if (e.welabel_align==1) then ( "right" ) else if (e.welabel_align== 2) then ( "left" ) else ( "center" ))
-							(svg_escape e.welabel)
-						);
-						res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
-							(if (e.weoriented) then (
-								Printf.sprintf "marker-end:url(#markerendword_%i);" e.weindex
-							) else (""))
-							(if (e.westyle="dot") then (
-								"stroke-dasharray:1,1;"
-							) else if (e.westyle="dash") then (
-								"stroke-dasharray:3,1;"
-							) else ( "" ))
-							e.wecolor 
-							(transform_float e.wex1) (transform_float e.wey1)
-							(transform_float e.wex2) (transform_float (e.wey2+.4.))
-							(transform_float (e.wex2+.(1.*.sign))) (transform_float (e.wey2+.2.))
-							(transform_float (e.wex2+.(3.*.sign))) (transform_float (e.wey2+.1.))
-							(transform_float (e.wex3-.(3.*.sign))) (transform_float (e.wey3+.1.))
-							(transform_float (e.wex3-.(1.*.sign))) (transform_float (e.wey3+.2.))
-							(transform_float e.wex3) (transform_float (e.wey3+.4.))
-							(transform_float e.wex4) (transform_float e.wey4)
-					| Group_edge e ->  ()
-		) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-		!res
-		
-	let words_edges_to_svg_bottom graph = 
-		if (not graph.gr_graph) then (
-			Edges.iter (fun e ->
-				match e with Word_edge e ->
-				graph.edges <- Edges.add 
-					(Group_edge {gefrom_node=e.wefrom_node;
-					geto_node=e.weto_node;
-					gecolor=e.wecolor;
-					geforecolor=e.weforecolor;
-					gelabel=e.welabel;
-					gestyle=e.westyle;
-					gelabel_offset_pos=e.welabel_offset_pos;
-					gelabel_offset_neg=e.welabel_offset_neg;
-					gelabel_align=e.welabel_align;
-					geindex=e.weindex;
-					georiented=e.weoriented;
-					gelevel=0.;
-					gex1=e.wex1;
-					gex2=e.wex2;
-					gex3=e.wex3;
-					gex4=e.wex4;
-					gey1=e.wey1;
-					gey2=e.wey2;
-					gey3=e.wey3;
-					gey4=e.wey4;
-					gefrom_word=true; }) graph.edges;
-(*				graph.edges <- Edges.remove (Word_edge e) graph.edges;*)
-				| _ -> ()
-			) (Edges.filter (fun e -> match e with Word_edge e -> not e.wetop | _ -> false) graph.edges);
-		)
-		
-	let groups_edges_to_svg graph =
-		recalculate_index graph;
-		let res = ref "" in
-		Dep2pict_types.graph := graph;
-		let edges2 = Dep2pict_types.tranform_edges_to_edges2 graph in
-		let first = ref true in
-		Edges2.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> ()
-					| Group_edge e ->
-						(* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
-						let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
-						let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
-						begin match nodeA,nodeB with
-							| Word w, Group g | Group g, Word w ->
-								if (w.windex_x < g.gindex_x) then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
-									w.wnb_edges_right_bottom <- w.wnb_edges_right_bottom + 1;
-									g.gnb_edges_left <- g.gnb_edges_left + 1;
-								) else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
-									w.wnb_edges_left_bottom <- w.wnb_edges_left_bottom + 1;
-									g.gnb_edges_right <- g.gnb_edges_right + 1;									
-								)
-							| Group g1, Group g2 -> 
-								if (g1.gindex_x < g2.gindex_x) then ( (* g1 est avant g2; +1 droite pour g1; +1 gauche pour g2 *)
-									g1.gnb_edges_right <- g1.gnb_edges_right + 1;
-									g2.gnb_edges_left <- g2.gnb_edges_left + 1;
-								) else ( (* g1 est apres g2; +1 gauche pour g1; +1 droite pour g2 *)
-									g1.gnb_edges_left <- g1.gnb_edges_left + 1;
-									g2.gnb_edges_right <- g2.gnb_edges_right + 1;									
-								)
-							| Word w1, Word w2 -> 
-								if (w1.windex_x < w2.windex_x) then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
-									w1.wnb_edges_right_bottom <- w1.wnb_edges_right_bottom + 1;
-									w2.wnb_edges_left_bottom <- w2.wnb_edges_left_bottom + 1;
-								) else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
-									w1.wnb_edges_left_bottom <- w1.wnb_edges_left_bottom + 1;
-									w2.wnb_edges_right_bottom <- w2.wnb_edges_right_bottom + 1;									
-								)
-						end;
-						(* calcul du nombre d'arc en dessous du courant *)
-						let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-						let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-						
-						if (!first) then (
-							e.gelevel <- 0. ;
-							first := false;
-						) else (
-							Edges2.iter (fun e2 ->
-								match e2 with 
-									| Group_edge e2 ->
-										let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
-											with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
-										let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
-											with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
-										let e2from = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-										let e2to = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-										if (e2.geindex != e.geindex) then (
-											if (efrom < eto) then ( (* premier arc -> *)
-												if (e2from < e2to) then ( (* deuxieme arc -> *)
-													let _1 = efrom
-													and _2 = e2from
-													and _3 = e2to
-													and _4 = eto in
-													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
-														(* e.gelabel <- "ICI1"; *)
-(*														Printf.printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-													)
-												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
-(*												Printf.printf "ARG!!\n%!";*)
-(*												Printf.printf "%d -> %d\n%!" e.gefrom_node e.geto_node;*)
-(*												Printf.printf "%d -> %d\n%!" e2.gefrom_node e2.geto_node;*)
-													let _1 = efrom
-													and _2 = e2to
-													and _3 = e2from
-													and _4 = eto in
-(*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
-(*														Printf.printf "ICI2 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-												  )
-												)
-											) else if (efrom >= eto) then ( (* premier arc <- *)
-												if (e2from < e2to) then ( (* deuxieme arc -> *)
-													let _1 = eto
-													and _2 = e2from
-													and _3 = e2to
-													and _4 = efrom in
-													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
-(*														Printf.printf "ICI3 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-													)
-												) else if (e2from > e2to) then ( (* deuxieme arc <- *)
-(*												  (* Printf.printf "ici"; *)*)
-													let _1 = eto
-													and _2 = e2to
-													and _3 = e2from
-													and _4 = efrom in
-													if (_1<=_2 && _3<=_4) then (
-														e.gelevel <- max e.gelevel (e2.gelevel+.1.);
-(*														Printf.printf "ICI4 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
-														(* e.gelabel <- "ICI4"; *)
-													)
-												)
-											);
-                      if (e.gelevel < 1.) then (
-							          e.gelevel <- 1.;
-						          );
-										);
-										
-									| _ -> ()
-							) edges2;
-						);
-					(* Printf.printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel *)
-		) edges2;
-		
-		Edges2.iter ( 
-			fun e ->
-			match e with
-				Group_edge e ->
-					let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
-						with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
-					let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
-						with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
-					let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-					let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-					let level = ref 0 in
-					Edges2.iter (fun e2 ->
-						match e2 with 
-							| Group_edge e2 ->
-								if (e2.geindex != e.geindex) then ( 						
-(*								Printf.printf "OUF!!\n";			*)
-(*												Printf.printf "%d -> %d\n%!" e.gefrom_node e.geto_node;*)
-(*												Printf.printf "%d -> %d\n%!" e2.gefrom_node e2.geto_node;*)
-									(* calcul des niveaux pour les arcs croisés *)
-									let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
-									let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
-										with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
-									let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-									
-(*									Printf.printf "a,b = %d,%d\n" a b;*)
-(*									Printf.printf "c,d = %d,%d\n" c d;*)
-(*									Printf.printf "%f\n%!" e.gelevel;*)
-(*									Printf.printf "%f\n%!" e2.gelevel;*)
-									
-									if (c < d) then ( (* premier arc -> *)
-(*									  Printf.printf "premier arc ->\n";*)
-										if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
-											e.gelevel <- e2.gelevel +.1.;
-											incr level;
-(*											Printf.printf "ICI96\n";*)
-										) else if (b > c && b < d && (a > d || a < c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
-											e.gelevel <- e2.gelevel +.1.;
-											incr level;
-(*											Printf.printf "ICI97\n";*)
-										)
-									) else ( (* premier arc <- *)
-(*									  Printf.printf "premier arc <-\n";*)
-										if (a < c && a > d && (b < d || b > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
-											e.gelevel <- e2.gelevel +.1.;
-											incr level;
-(*											Printf.printf "ICI99\n";*)
-										) else if (b < c && b > d && (a < d || a > c) && (truncate (e.gelevel*.10.)) == (truncate (e2.gelevel*.10.))) then ( 
-											e.gelevel <- e2.gelevel +.1.;
-											incr level;
-(*											Printf.printf "ICI98\n";*)
-										)
-									);
-								)
-							| _ -> ()
-					) edges2;
-					if (!level > 0) then ( 
-						let to_re_evaluate = Edges.filter ( fun ex ->
-							match ex with 
-								| Group_edge e3 -> 
-									if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then ( 
-(*										Printf.printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.gefrom_node e3.geto_node e3.gelevel;*)
-                    let nodeA = try	Dep2pict_types.get_word e3.gefrom_node graph.nodes
-										  with Not_found -> Dep2pict_types.get_group e3.gefrom_node graph.nodes in
-									  let nodeB = try	Dep2pict_types.get_word e3.geto_node graph.nodes
-										  with Not_found ->  Dep2pict_types.get_group e3.geto_node graph.nodes in
-									  let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									  let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-										if (abs(a-b) >= abs(c-d)) then ( 
-											let first = min a b and
-											second = min c d and
-											third = max c d and
-											fourth = max a b in
-(*											Printf.printf "/⁻\/-\  -> %d %d %d %d\n%!" first second third fourth ;*)
-											let one = first <= second && second <= third && third <= fourth in
-											let two = second <= first && first <= third && third <= fourth in
-											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
-										) else ( 
-											let first = min a b and
-											second = min c d and
-											third = max a b and
-											fourth = max c d in
-											let one = first <= second && second <= third && third <= fourth in
-											let two = second <= first && first <= fourth && fourth <= third in
-											one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
-										)
-									) else ( 
-										false
-									)
-								| _ -> false
-						) graph.edges in
-						Edges.iter (fun e4 -> 
-							match e4 with 
-								| Group_edge e4 -> 
-									e4.gelevel <- e4.gelevel +. 1.
-								| _ ->()
-						) to_re_evaluate;
-					);
-(*					e.gelabel <- Printf.sprintf "%f" e.gelevel;*)
-				| Word_edge e -> ()
-		) edges2;
-		
-		let edges3 = Dep2pict_types.tranform_edges_to_edges3 graph in
-		
-		Edges3.iter ( 
-			fun e ->
-			match e with
-			  Group_edge e ->
-			    if (e.gelevel > 0.) then (
-			      let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
-						  with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
-					  let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
-						  with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
-					  let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
-					  let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
-			      let efrom = min c d in
-			      let eto = max c d in
-			      let need_down_step = ref true in
-					  Edges3.iter ( 
-			        fun e2 ->
-			        match e2 with
-			          Group_edge e2 ->
-					        if (e2.geindex != e.geindex && e2.gelevel < 1.) then (
-					          let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
-									    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
-								    let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
-									    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
-								    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
-								    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
-								    if (abs(a-b) <= abs(c-d)) then (
-								      let e2from = min a b in
-								      let e2to = max a b in
-								      if (efrom <= e2from) then (
-								        if (eto >= e2to) then (
-								          need_down_step := false;
-								        )
-								      )
-								    )
-					        )
-				        | _ -> ()
-		        ) edges3;
-		        Edges3.iter ( 
-			        fun e2 ->
-			        match e2 with
-			          Group_edge e2 ->
-					        if (e2.geindex != e.geindex) then (
-					          let nodeA = try	Dep2pict_types.get_word e2.gefrom_node graph.nodes
-									    with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
-								    let nodeB = try	Dep2pict_types.get_word e2.geto_node graph.nodes
-									    with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
-								    let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in (* from *)
-								    let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in (* to *)
-								    if (c < d) then ( (* premier arc -> *)
-										  if (a > c && a < d && (b > d || b < c)) then ( 
-							          need_down_step :=false;
-								      ) else if (b > c && b < d && (a > d || a < c)) then ( 
-							          need_down_step := false;
-							        )
-										) else ( (* premier arc <- *)
-										  if (a < c && a > d && (b < d || b > c)) then ( 
-							            need_down_step := false;
-										  ) else if (b < c && b > d && (a < d || a > c)) then ( 
-							            need_down_step := false;
-										  )
-									  );
-									 )
-				        | _ -> ()
-		        ) edges3;
-(*		         Printf.printf "%d->%d %b\n" efrom eto !need_down_step; *)
-		        if (!need_down_step) then ( 
-		          e.gelevel <- e.gelevel -. 1.;
-		        )
-		      )
-				| _ -> ()
-		) edges3;
-		
-(*		Edges2.iter ( *)
-(*			fun e ->*)
-(*			match e with*)
-(*			  Group_edge e ->*)
-(*					if (e.gelevel < 1.) then ( *)
-(*						e.gelevel <- 1.*)
-(*					);*)
-(*					(* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)*)
-(*				| _ -> ()*)
-(*		) edges2;*)
-		
-(*		Edges2.iter ( *)
-(*			fun e ->*)
-(*			match e with*)
-(*			  Group_edge e ->*)
-(*						e.gelevel <- e.gelevel-.1.;*)
-(*					(* Printf.printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)*)
-(*				| _ -> ()*)
-(*		) edges2;*)
-
-		(* point de départ minimum des arcs *)
-		let min_height = ref 0. in
-		Nodes.iter (fun n -> match n with 
-			| Word word -> 
-				if (word.subword <> "") then (
-					let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
-					let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-					if (List.length splitted > 1) then (
-						min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.);					
-					) else (
-						min_height := max !min_height (word.wy+.h+.10.);
-					)
-				) else (
-					min_height := max !min_height (word.wy+.10.);
-(*		Printf.printf "%f\n%!" !min_height;*)
-				)
-			| Group g -> min_height := max !min_height (g.gy+.10.);
-		) graph.nodes;
-		min_height := !min_height -. 5.;
-(*		Printf.printf "%f\n%!" !min_height;*)
-		
-		(* decalage des arcs sur les noeuds + points *)
-		Edges2.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> ()
-					| Group_edge e -> 
-						let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
-						let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
-						let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-						let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-						(* si arc positif -> *)
-						if (efrom < eto) then (
-							(* decalage à droite pour le noeud d'origine *)
-							let tmp = Edges.filter (fun ee -> match ee with 
-								| Group_edge ee -> 
-									let nodeA = try	Dep2pict_types.get_word ee.gefrom_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
-									let nodeB = try	Dep2pict_types.get_word ee.geto_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
-									let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-									ee.gelevel > e.gelevel && ((eefrom == efrom && eeto > efrom) || (eeto == efrom && eefrom > efrom)) 
-								| _ -> false
-							) graph.edges in
-							let tmp = float_of_int (Edges.cardinal tmp) in
-							(* decalage à gauche pour le noeud d'arrivée *)
-							let tmp2 = Edges.filter (fun ee -> match ee with 
-								| Group_edge ee -> 
-									let nodeA = try	Dep2pict_types.get_word ee.gefrom_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
-									let nodeB = try	Dep2pict_types.get_word ee.geto_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
-									let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-									ee.gelevel > e.gelevel && ((eefrom == eto && eeto < eto) || (eeto == eto && eefrom < eto))
-								| _ -> false
-							) graph.edges in
-							let tmp2 = float_of_int (Edges.cardinal tmp2 +1) in
-							begin match nodeA,nodeB with
-								| Group w1, Word w2 ->
-(*									Printf.printf "\n\n G to w       -> from %d to %d (%d,%d)\n%!" (e.gefrom_node+1) (e.geto_node+1) efrom eto;*)
-(*									Printf.printf "e.gelevel : %2f\n\n%!" e.gelevel;*)
-									e.gex1 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
-									e.gex2 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
-									e.gex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.gex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.gey1 <- w1.gy-.w1.gheight+.1.;
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-(*									Printf.printf "e.gey3 : %2f\n\n%!" e.gey3;*)
-									e.gey4 <- 
-										if (w2.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.original_subword in
-											if (List.length splitted > 1) then (
-												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.				
-											) else (
-												w2.wy+.h+.4.
-											)
-										) else (
-											w2.wy+.4.
-										)
-								| Word w1, Group w2 ->
-									e.gex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.gex3 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
-									e.gex4 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
-									e.gey1 <- 
-									if (w1.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.original_subword in
-											if (List.length splitted > 1) then (
-												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.1.			
-											) else (
-												w1.wy+.h+.3.
-											)
-										) else (
-											w1.wy+.3.;
-										);
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- w2.gy-.w2.gheight+.3.;
-								| Group w1, Group w2 ->
-									e.gex1 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
-									e.gex2 <- w1.gx+.(w1.gwidth/.2.)+.graph.hspace*.tmp;
-									e.gex3 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
-									e.gex4 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
-									e.gey1 <- w1.gy-.w1.gheight+.1.;
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- w2.gy-.w2.gheight+.3.;
-								| Word w1, Word w2 -> 
-									e.gex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
-									e.gex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.gex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-									e.gey1 <- 
-									if (w1.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.original_subword in
-											if (List.length splitted > 1) then (
-												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
-											) else (
-												w1.wy+.h+.3.
-											)
-										) else (
-											w1.wy+.3.;
-										);
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- 
-										if (w2.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.original_subword in
-											if (List.length splitted > 1) then (
-												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
-											) else (
-												w2.wy+.h+.4.
-											)
-										) else (
-											w2.wy+.4.;
-										);
-							end;
-							
-						) else ( (* arc negatif <- *)
-							(* decalage à gauche pour le noeud d'origine *)
-							let tmp = Edges.filter (fun ee -> match ee with 
-								| Group_edge ee -> 
-									let nodeA = try	Dep2pict_types.get_word ee.gefrom_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
-									let nodeB = try	Dep2pict_types.get_word ee.geto_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
-									let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-									ee.gelevel > e.gelevel && ((efrom == eefrom && eeto < efrom) || (eefrom < efrom && efrom == eeto)) 
-								| _ -> false
-							) graph.edges in
-							let tmp = float_of_int (Edges.cardinal tmp +1) in
-							(* decalage à droite pour le noeud d'arrivée *)
-							let tmp2 = Edges.filter (fun ee -> match ee with 
-								| Group_edge ee -> 
-									let nodeA = try	Dep2pict_types.get_word ee.gefrom_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
-									let nodeB = try	Dep2pict_types.get_word ee.geto_node graph.nodes
-										with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
-									let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-									let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-									ee.gelevel > e.gelevel && ((eefrom == eto && eeto > eto) || (eeto == eto && eefrom > eto) )
-								| _ -> false
-							) graph.edges in
-							let tmp2 = float_of_int (Edges.cardinal tmp2) in
-							begin match nodeA,nodeB with
-								| Group w1, Word w2 ->
-									e.gex1 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
-									e.gex2 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
-									e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.gey1 <- w1.gy-.w1.gheight+.1.;
-											
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-(*									Printf.printf "\n\n G to w  (<-)     -> from %d to %d (%d,%d)\n%!" (e.gefrom_node+1) (e.geto_node+1) efrom eto;*)
-(*									Printf.printf "e.gelevel : %2f\n\n%!" e.gelevel;*)
-(*									Printf.printf "e.gey3 : %2f\n\n%!" e.gey3;*)
-									e.gey4 <-
-										if (w2.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.original_subword in
-											if (List.length splitted > 1) then (
-												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
-											) else (
-												w2.wy+.h+.4.
-											)
-										) else (
-											w2.wy+.4.;
-										)
-								| Word w1, Group w2 ->
-									e.gex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.gex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.gex3 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
-									e.gex4 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
-									e.gey1 <-
-										if (w1.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.original_subword in
-											if (List.length splitted > 1) then (
-												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.			
-											) else (
-												w1.wy+.h+.3.
-											)
-										) else (
-											w1.wy+.3.;
-										);
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- w2.gy-.w2.gheight+.3.;
-								| Group w1, Group w2 ->
-									e.gex1 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
-									e.gex2 <- w1.gx+.(w1.gwidth/.2.)-.graph.hspace*.tmp;
-									e.gex3 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
-									e.gex4 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
-									e.gey1 <- w1.gy-.w1.gheight+.1.;
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- w2.gy-.w2.gheight+.3.;
-(*									Printf.printf "\n\n G to g (<-)       -> from %d to %d (%d,%d)\n%!" (e.gefrom_node+1) (e.geto_node+1) efrom eto;*)
-(*									Printf.printf "e.gelevel : %2f\n\n%!" e.gelevel;*)
-(*									Printf.printf "e.gey3 : %2f\n\n%!" e.gey3;*)
-								| Word w1, Word w2 ->
-									e.gex1 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.gex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
-									e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-									e.gey1 <- 
-									if (w1.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-											let splitted = Str.split (Str.regexp "#") w1.original_subword in
-											if (List.length splitted > 1) then (
-												w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
-											) else (
-												w1.wy+.h+.3.
-											)
-										) else (
-											w1.wy+.3.;
-										);
-									e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-									e.gey4 <- if (w2.subword <> "") then  (
-											let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-											let splitted = Str.split (Str.regexp "#") w2.original_subword in
-											if (List.length splitted > 1) then (
-												w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.			
-											) else (
-												w2.wy+.h+.4.
-											)
-										) else (
-											w2.wy+.4.;
-										);
-							end;
-						);
-		) edges2;
-		(* recentrage des arcs sur les mots *)
-		Edges2.iter (
-			fun e -> 
-				match e with 
-					| Word_edge e -> ()						
-					| Group_edge e -> 
-						let nodeA = try	Dep2pict_types.get_word e.gefrom_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
-						let nodeB = try	Dep2pict_types.get_word e.geto_node graph.nodes
-							with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
-						let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
-						let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-						
-						begin match nodeA,nodeB with
-							| Word w1, Group w2 ->
-(*								let c1 = w1.wx+.w1.wwidth/.2. in*)
-								let diff1 = w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom - 1 in
-								if (diff1 > 0) then (
-									let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
-									e.gex1 <- e.gex1 -. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-								) else if (diff1 <= -1) then (
-									let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
-									e.gex1 <- e.gex1 +. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 +. (dec*.graph.hspace);
-								);
-(*								let c2 = w2.gx+.w2.gwidth/.2. in*)
-								let diff2 = w2.gnb_edges_right - w2.gnb_edges_left - 1 in
-								if (diff2 > 0) then (
-									let dec = (foi (w2.gnb_edges_right - w2.gnb_edges_left)) /. 2. -. 0.5 in
-									e.gex3 <- e.gex3 -. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-								) else if (diff2 <= -1) then (
-									let dec = (foi (w2.gnb_edges_left - w2.gnb_edges_right)) /. 2. +. 0.5 in
-									e.gex3 <- e.gex3 +. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 +. (dec*.graph.hspace);
-								);
-							| Group g, Word w ->
-(*								let c1 = g.gx+.g.gwidth/.2. in*)
-								let diff1 = g.gnb_edges_right - g.gnb_edges_left - 1 in
-								if (diff1 > 0) then (
-									let dec = (foi (g.gnb_edges_right - g.gnb_edges_left)) /. 2. -. 0.5 in
-									e.gex1 <- e.gex1 -. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-								) else if (diff1 <= -1) then (
-									let dec = (foi (g.gnb_edges_left - g.gnb_edges_right)) /. 2. +. 0.5 in
-									e.gex1 <- e.gex1 +. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 +. (dec*.graph.hspace);
-								);
-(*								let c2 = w.wx+.w.wwidth/.2. in*)
-								let diff2 = w.wnb_edges_right_bottom - w.wnb_edges_left_bottom - 1 in
-								if (diff2 > 0) then (
-									let dec = (foi (w.wnb_edges_right_bottom - w.wnb_edges_left_bottom)) /. 2. -. 0.5 in
-									e.gex3 <- e.gex3 -. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-								) else if (diff2 <= -1) then (
-									let dec = (foi (w.wnb_edges_left_bottom - w.wnb_edges_right_bottom)) /. 2. +. 0.5 in
-									e.gex3 <- e.gex3 +. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 +. (dec*.graph.hspace);
-								);
-							| Group g1, Group g2 ->
-(*								let c1 = g1.gx+.g1.gwidth/.2. in*)
-								let diff1 = g1.gnb_edges_right - g1.gnb_edges_left - 1 in
-								if (diff1 > 0) then (
-									let dec = (foi (g1.gnb_edges_right - g1.gnb_edges_left)) /. 2. -. 0.5 in
-									e.gex1 <- e.gex1 -. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-								) else if (diff1 <= -1) then (
-									let dec = (foi (g1.gnb_edges_left - g1.gnb_edges_right)) /. 2. +. 0.5 in
-									e.gex1 <- e.gex1 +. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 +. (dec*.graph.hspace);
-								);
-(*								let c2 = g2.gx+.g2.gwidth/.2. in*)
-								let diff2 = g2.gnb_edges_right - g2.gnb_edges_left - 1 in
-								if (diff2 > 0) then (
-									let dec = (foi (g2.gnb_edges_right - g2.gnb_edges_left)) /. 2. -. 0.5 in
-									e.gex3 <- e.gex3 -. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-								) else if (diff2 <= -1) then (
-									let dec = (foi (g2.gnb_edges_left - g2.gnb_edges_right)) /. 2. +. 0.5 in
-									e.gex3 <- e.gex3 +. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 +. (dec*.graph.hspace);
-								);
-							| Word w1, Word w2 ->
-(*								let c1 = w1.wx+.w1.wwidth/.2. in*)
-								let diff1 = w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom - 1 in
-								if (diff1 > 0) then (
-									let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
-									e.gex1 <- e.gex1 -. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-								) else if (diff1 <= -1) then (
-									let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
-									e.gex1 <- e.gex1 +. (dec*.graph.hspace);
-									e.gex2 <- e.gex2 +. (dec*.graph.hspace);
-								);
-(*								let c2 = w2.wx+.w2.wwidth/.2. in*)
-								let diff2 = w2.wnb_edges_right_bottom - w2.wnb_edges_left_bottom - 1 in
-								if (diff2 > 0) then (
-									let dec = (foi (w2.wnb_edges_right_bottom - w2.wnb_edges_left_bottom)) /. 2. -. 0.5 in
-									e.gex3 <- e.gex3 -. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-								) else if (diff2 <= -1) then (
-									let dec = (foi (w2.wnb_edges_left_bottom - w2.wnb_edges_right_bottom)) /. 2. +. 0.5 in
-									e.gex3 <- e.gex3 +. (dec*.graph.hspace);
-									e.gex4 <- e.gex4 +. (dec*.graph.hspace);
-								);
-						end;
-						let sign = if (efrom < eto) then 1. else -.1. in
-						res := !res^"<marker id=\"markerendgroup_"^(soi e.geindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
-						res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.gecolor^";\"/>\n";
-						res := !res^"</marker>\n";
-						if (e.gelabel<>"") then (
-							let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.gelabel in
-							res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
-							!res
-							( if (e.gelabel_align==0) then (
-								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
-							) else if (e.gelabel_align==1) then (
-								(transform_float e.gex3)
-							) else if (e.gelabel_align== 2) then (
-								(transform_float e.gex1)
-							) else (
-								(transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
-							))
-							(transform_float (e.gey2+.h+.8.))
-							e.geforecolor
-							graph.edge_label_size
-							graph.fontname
-							(if (e.gelabel_align==0) then ( "middle" ) else if (e.gelabel_align==1) then ( "end" ) else if (e.gelabel_align== 2) then ( "start" ) else ( "middle" ))
-							(if (e.gelabel_align==0) then ( "center" ) else if (e.gelabel_align==1) then ( "right" ) else if (e.gelabel_align== 2) then ( "left" ) else ( "center" ))
-							(svg_escape e.gelabel)
-						);
-						res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
-							(if (e.georiented) then (
-								Printf.sprintf "marker-end:url(#markerendgroup_%i);" e.geindex
-							) else (""))
-							(if (e.gestyle="dot") then (
-								"stroke-dasharray:1,1;"
-							) else if (e.gestyle="dash") then (
-								"stroke-dasharray:3,1;"
-							) else ( "" ))
-							e.gecolor 
-							(transform_float e.gex1)
-							(transform_float e.gey1)
-							(transform_float e.gex2 )
-							(transform_float (e.gey2+.4.))
-							(transform_float (e.gex2+.(1.*.sign)) )
-							(transform_float (e.gey2+.6.))
-							(transform_float (e.gex2+.(3.*.sign)) )
-							(transform_float (e.gey2+.7.))
-							(transform_float (e.gex3-.(3.*.sign)) )
-							(transform_float (e.gey3+.7.))
-							(transform_float (e.gex3-.(1.*.sign)) )
-							(transform_float (e.gey3+.6.))
-							(transform_float e.gex3 )
-							(transform_float (e.gey3+.4.))
-							(transform_float e.gex4)
-							(transform_float e.gey4);
-(*						Printf.printf "\n\n      -> from %d to %d (%d,%d)\n%!" (e.gefrom_node+1) (e.geto_node+1) efrom eto;*)
-(*						Printf.printf "e.gelevel : %2f\n\n%!" e.gelevel;*)
-(*						Printf.printf "e.gey3 : %2f\n\n%!" e.gey3;*)
-		) edges2;
-
-		!res
-	
-	let graph_to_svg graph =
-		let nodes = nodes_to_svg graph in
-		let edges = words_edges_to_svg graph in
-		words_edges_to_svg_bottom graph;
-		let edges2 = groups_edges_to_svg graph in
-		let (height,width,trans_y,trans_x) = get_dimension graph in
-		let scale = (float_of_int graph.scale) /. 100. in
-		("<?xml version=\"1.0\" standalone=\"no\"?>\n"
-		^"<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n"
-		^"\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n"
-		^"<!-- Created with dep2pict "^VERSION^" -->\n"
-		^"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\">\n"
-		^"<rect x=\"0\" y=\"0\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\" style=\"fill:"^(graph.background)^";fill-opacity:"^(transform_float graph.opacity)^";\" />\n"
-		^"<g  transform=\"translate("^transform_float(trans_x*.scale)^","^transform_float(trans_y*.scale)^") scale("^transform_float(scale)^","^transform_float(scale)^")\">\n"
-		^nodes^"\n"
-		^edges^"\n"
-		^edges2^"\n"
-		^"</g>\n"
-		^"</svg>",
-		width*.scale,
-		height*.scale +. 2.
-		)
-
-	(*******************************************)
-	(** TO SVG                                 *)
-	(*******************************************)
-	
-          let handle svg_fct = 
-            try svg_fct () with
-            | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-	    | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-	    | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-	    | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-     
-
-	  let fromXmlFileToSvgFile input output n = 
-	    handle 
-              (fun () ->
-	        Dep2pict_global.reinit ();
-	        let xml_string = Dep2pict_utils.readFile input in 
-	        let graph = Dep2pict_Xml_Parser.parse xml_string n in
-	        nodes_placement graph;
-	        let (svg,width,height) = graph_to_svg graph in
-	        let out = open_out output in
-	        output_string out svg;
-	        close_out out;
-	        (width,height)
-              )
-
-	  let fromDepFileToSvgFile input output = 
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let dep_string = Dep2pict_utils.readFile input in 
-		let graph = proceed dep_string in
-		let (svg,width,height) = graph_to_svg graph in
-		let out = open_out output in
-		output_string out svg;
-		close_out out;
-		(width,height)
-              )	
-	      
-	  let fromXmlFileToSvgString input n = 
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let xml_string = Dep2pict_utils.readFile input in 
-		let graph = Dep2pict_Xml_Parser.parse xml_string n in
-		nodes_placement graph;
-		let (svg,width,height) = graph_to_svg graph in
-		svg
-              )	
-	      
-	      
-	  let fromDepFileToSvgString input =
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let dep_string = Dep2pict_utils.readFile input in 
-		let graph = proceed dep_string in
-		let (svg,width,height) = graph_to_svg graph in
-		svg
-              )	
-
-	  let fromXmlStringToSvgFile input output n = 
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let graph = Dep2pict_Xml_Parser.parse input n in
-		nodes_placement graph;
-		let (svg,width,height) = graph_to_svg graph in
-		let out = open_out output in
-		output_string out svg;
-		close_out out;
-		(width,height)
-              )	
-	  let fromDepStringToSvgFile input output = 
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let dep_string = input in 
-		let graph = proceed dep_string in
-		let (svg,width,height) = graph_to_svg graph in
-		let out = open_out output in
-		output_string out svg;
-		close_out out;
-		(width,height)
-              )	
-	      
-	  let fromXmlStringToSvgString input output n = 
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let graph = Dep2pict_Xml_Parser.parse input n in
-		nodes_placement graph;
-		let (svg,width,height) = graph_to_svg graph in
-		svg
-              )	
-	      
-	  let fromDepStringToSvgString input =
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let dep_string = input in 
-		let graph = proceed dep_string in
-		let (svg,width,height) = graph_to_svg graph in
-		svg
-              )	
-
-          let fromConllFileToSvgFile ?(lemma=true) ?(fs=true) input output =
-	    handle 
-              (fun () ->
-		Dep2pict_global.reinit ();
-		let dep_string = from_conll ~lemma ~fs input in 
-		let graph = proceed dep_string in
-		let (svg,width,height) = graph_to_svg graph in
-		let out = open_out output in
-		output_string out svg;
-		close_out out;
-		(width,height)
-              )	
-
-
-	(*******************************************)
-	(** TO PNG                                 *)
-	(*******************************************)
-
+  (*******************************************)
+  (** TO PNG                                 *)
+  (*******************************************)
   let svg_to_png svg png =
     let command = Printf.sprintf "rsvg-convert -f png -o %s %s" png svg in
     try ignore (Sys.command command)
     with _ -> Log.fcritical "[Dep2pict] BUG: fails to execute command \"%s\"" command
-	
+      
   let fromXmlFileToPng input output n =
     let tmp_name = Filename.temp_file "tmp" "svg" in
     let (width,height) = fromXmlFileToSvgFile input tmp_name n in
@@ -1763,63 +1844,60 @@ let svg_escape text =
     svg_to_png tmp_name output;
     (width,height)
 
-	(*******************************************)
-	(** TO PDF                                 *)
-	(*******************************************)
-	
-	
-	let fromXmlFileToPdf input output n =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromXmlFileToSvgFile input tmp_name n in
-		close_out tmp_channel;
-		try
-			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-			(width,height)
-		with err -> raise Rsvg_convert_unavailable
-	
-	let fromDepFileToPdf input output =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromDepFileToSvgFile input tmp_name in
-		close_out tmp_channel;
-		try
-			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-			(width,height)
-		with err -> raise Rsvg_convert_unavailable
-		
-	let fromXmlStringToPdf input output n =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromXmlStringToSvgFile input tmp_name n in
-		close_out tmp_channel;
-		try
-			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-			(width,height)
-		with err -> raise Rsvg_convert_unavailable
-		
-	let fromDepStringToPdf input output =
-		let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromDepStringToSvgFile input tmp_name in
-		close_out tmp_channel;
-		try
-		  let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-			(width,height)
-		with err -> raise Rsvg_convert_unavailable
 
-	let fromConllFileToPdf ?(lemma=true) ?(fs=true) input output =
-	        let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-		let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
-		close_out tmp_channel;
-		try
-			let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-			(width,height)
-		with err -> raise Rsvg_convert_unavailable
+  (*******************************************)
+  (** TO PDF                                 *)
+  (*******************************************)
+  let fromXmlFileToPdf input output n =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromXmlFileToSvgFile input tmp_name n in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
 
+  let fromDepFileToPdf input output =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromDepFileToSvgFile input tmp_name in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
 
-end;;
-    
-    
-    
-    
-    
-    
-    
-    
+  let fromXmlStringToPdf input output n =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromXmlStringToSvgFile input tmp_name n in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
+      
+  let fromDepStringToPdf input output =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromDepStringToSvgFile input tmp_name in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
+
+  let fromConllFileToPdf ?(lemma=true) ?(fs=true) input output =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
+end
+  
+  
+  
+  
+  
+  
+  
+  
