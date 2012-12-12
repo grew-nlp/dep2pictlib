@@ -94,6 +94,7 @@ module Dep2pict_Xml_Parser = struct
  	  match (Xml.tag child) with
  	    | "T" ->
  	      let word = {
+                input_id = "unset_from_xml";
 		windex= !Dep2pict_global.index;
 		wx=0.;
 		wy=0.;
@@ -184,6 +185,7 @@ module Dep2pict_Xml_Parser = struct
 	      if is_for_words
               then (
 	 	let edge = {
+                  edge_id = "TODO_R";
 		  wefrom_node = fst first_node;
 		  weto_node = fst second_node;
 		  wecolor = try_get_str_attribute child "color" "black";
@@ -214,6 +216,7 @@ module Dep2pict_Xml_Parser = struct
                 if !graph.gr_graph
                 then (
 		  let edge = {
+  gedge_id = "Unset";
 		    gefrom_node = fst first_node;
 		    geto_node = fst second_node;
 		    gecolor = try_get_str_attribute child "color" "black";

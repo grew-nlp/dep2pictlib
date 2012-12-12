@@ -4,6 +4,7 @@ open Dep2pict_types
 let (i:(int*wg) StringMap.t ref) = ref StringMap.empty
 let index = ref 0
 
+let debug = ref false
 
 let reinit () = 
 	index := 0;
@@ -48,6 +49,7 @@ let graph = ref {
 }
 
 let word = ref {
+  input_id="Unset";
 	windex=(-1);
 	wx=0.;
 	wy=0.;
@@ -85,6 +87,7 @@ let group = ref {
 }
 
 let wedge = ref {
+  edge_id = "Unset";
 	wefrom_node = (-1);
 	weto_node = (-1);
 	wecolor = "black";
@@ -109,6 +112,7 @@ let wedge = ref {
 }
 
 let gedge = ref {
+  gedge_id = "Unset";
 	gefrom_node = (-1);
 	geto_node = (-1);
 	gecolor = "black";
@@ -170,6 +174,7 @@ let reinit() =
 		fontname="Monospace";
 	};
 	word := {
+  input_id="Unset";
 		windex=(-1);
 		wx=0.;
 		wy=0.;
@@ -205,6 +210,7 @@ let reinit() =
 		gsupword="";
 	};
 	wedge := {
+          edge_id= "Unset";
 		wefrom_node = (-1);
 		weto_node = (-1);
 		wecolor = "black";
@@ -228,6 +234,7 @@ let reinit() =
 		wey4 = 0.;
 	};
 	gedge := {
+  gedge_id = "Unset";
 		gefrom_node = (-1);
 		geto_node = (-1);
 		gecolor = "black";

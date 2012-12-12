@@ -22,7 +22,17 @@ module Dep2pict = struct
   exception Rsvg_convert_unavailable
   exception Id_already_in_use_ of string
       
-      
+  (* the code to add in svn item to react "on mouse over" *)
+  let omo () = 
+    if !Dep2pict_global.debug 
+    then "onmouseover=\"evt.target.setAttribute('opacity', '0.5');\" onmouseout=\"evt.target.setAttribute('opacity','1)');\""
+    else ""
+
+  let title id =
+    if !Dep2pict_global.debug 
+    then sprintf "<title>%s</title>" id
+    else ""
+
   (* ----------------------------------------------------------------------------- *)
   let from_conll ?(lemma=true) ?(fs=true) input_file = 
     let lines = Dep2pict_utils.read_lines input_file in
@@ -67,7 +77,6 @@ module Dep2pict = struct
       ) lines;
     Printf.bprintf buff "}\n";
     Buffer.contents buff 
-
 
   (* ----------------------------------------------------------------------------- *)
   let svg_escape text = 
@@ -349,9 +358,11 @@ module Dep2pict = struct
             if g.gsupword<>""
             then (
               let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
+              (* BG: No identifier for supword text *)
               res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
                 !res
-                (transform_float (g.gx+.g.gwidth/.2.)) (transform_float (y+.h))
+                (transform_float (g.gx+.g.gwidth/.2.)) 
+                (transform_float (y+.h))
                 "black"
                 graph.supgroup_size
                 graph.fontname
@@ -374,9 +385,11 @@ module Dep2pict = struct
                 );
             );
             
+            (* BG: No identifier for this case *)
             res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
               !res
-              (transform_float (g.gx+.g.gwidth/.2.)) (transform_float (g.gy+.h-.2.))
+              (transform_float (g.gx+.g.gwidth/.2.))
+              (transform_float (g.gy+.h-.2.))
               "black"
               graph.subgroup_size
               graph.fontname
@@ -416,8 +429,10 @@ module Dep2pict = struct
         | Word w -> 
           let splitted = Str.split (Str.regexp "#") (svg_escape w.text) in
           let (ww,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
-          res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" %s style=\"%sfill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center;\">\n%s</text>\n"
+          let id = Printf.sprintf "word__%s" w.input_id in
+          res := Printf.sprintf "%s<text id=\"%s\" x=\"%s\" y=\"%s\" %s style=\"%sfill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center;\" %s>%s%s</text>\n"
             !res
+            id
             (transform_float(w.wx+.w.wwidth/.2.) )
             (transform_float(w.wy -. (float_of_int (List.length splitted-1) *. (h+.2.))))
             (if w.italic then "font-style=\"italic\"" else "")
@@ -425,6 +440,8 @@ module Dep2pict = struct
             w.forecolor
             graph.word_size
             graph.fontname
+            (omo ())
+            (title id)
             (
               let res = ref "" in
               if (List.length splitted > 1)
@@ -443,7 +460,8 @@ module Dep2pict = struct
           if (w.subword <> "")
           then (
             let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w.subword in
-            res := !res ^ "<text x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" y=\""^(transform_float (w.wy+.2.+.h))^"\" style=\"fill:"^w.subcolor^";font-size:"^(string_of_int graph.subword_size)^"px;font-family:"^graph.fontname^";text-anchor:middle;text-align:center\">"^
+            let id = Printf.sprintf "subword__%s" w.input_id in
+            res := !res ^ "<text id=\""^id^"\" x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" y=\""^(transform_float (w.wy+.2.+.h))^"\" style=\"fill:"^w.subcolor^";font-size:"^(string_of_int graph.subword_size)^"px;font-family:"^graph.fontname^";text-anchor:middle;text-align:center\" "^(omo ())^">\n "^ (title id) ^"\n" ^
               (let res = ref "" in
                let splitted = Str.split (Str.regexp "#") (svg_escape w.original_subword) in
                if (List.length splitted > 1)
@@ -457,8 +475,8 @@ module Dep2pict = struct
                        then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");)
                        else ((s,"")) in
                      if (!i==0)
-                     then (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\""^color^">"^s^"</tspan>\n")
-                     else (res := !res^"<tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n");
+                     then (res := !res^"  <tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\""^color^">"^s^"</tspan>\n")
+                     else (res := !res^"  <tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n");
                      incr i;
                    ) splitted
                ) 
@@ -468,7 +486,7 @@ module Dep2pict = struct
                    if (List.length splitted2 > 1)
                    then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\""))
                    else ((svg_escape w.subword,"")) in
-                 res := !res^"<tspan "^color^">"^s^"</tspan>\n";                  
+                 res := !res^"  <tspan "^color^">"^s^"</tspan>\n";                  
                );
                !res)^"</text>\n"
           )
@@ -791,11 +809,14 @@ module Dep2pict = struct
           res := !res^"<marker id=\"markerendword_"^(soi e.weindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
           res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.wecolor^";\"/>\n";
           res := !res^"</marker>\n";
+          let label_id = Printf.sprintf "label__%s" e.edge_id in
+          let path_id = Printf.sprintf "path__%s" e.edge_id in
           if (e.welabel<>"")
           then (
             (* let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.welabel in*)
-            res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
+            res := Printf.sprintf "%s<text id=\"%s\" x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\" %s>%s%s</text>\n"
               !res
+              label_id
               (if (e.welabel_align==0)
                then ((transform_float (float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg))) 
                else 
@@ -809,39 +830,19 @@ module Dep2pict = struct
               e.weforecolor
               graph.edge_label_size
               graph.fontname
-              (if e.welabel_align=0 
-               then "middle" 
-               else 
-                  if e.welabel_align=1 
-                  then "end" 
-                  else 
-                    if e.welabel_align = 2
-                    then "start" 
-                    else "middle"
-              )
-              (if e.welabel_align=0
-               then "center"
-               else
-                  if e.welabel_align = 1
-                  then "right"
-                  else if e.welabel_align = 2
-                  then "left" 
-                  else "center" 
-              )
+              (match e.welabel_align with 1 -> "end" | 2 -> "start" | _ -> "middle")
+              (match e.welabel_align with 1 -> "right" | 2 -> "left" | _ -> "center")
+              (omo ())
+              (title label_id)
               (svg_escape e.welabel)
           );
-          res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
-            (if (e.weoriented) 
-             then (Printf.sprintf "marker-end:url(#markerendword_%i);" e.weindex)
-             else ""
-            )
-            (if (e.westyle="dot") 
-             then "stroke-dasharray:1,1;"
-             else 
-                if (e.westyle="dash")
-                then "stroke-dasharray:3,1;"
-                else ""
-            )
+          res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" %s>%s</path>\n"
+            !res 
+            (if e.weoriented then Printf.sprintf "marker-end:url(#markerendword_%i);" e.weindex else "")
+            (match e.westyle with
+              | "dot" -> "stroke-dasharray:1,1;"
+              | "dash" -> "stroke-dasharray:3,1;"
+              | _ -> "")
             e.wecolor 
             (transform_float e.wex1) (transform_float e.wey1)
             (transform_float e.wex2) (transform_float (e.wey2+.4.))
@@ -851,6 +852,8 @@ module Dep2pict = struct
             (transform_float (e.wex3-.(1.*.sign))) (transform_float (e.wey3+.2.))
             (transform_float e.wex3) (transform_float (e.wey3+.4.))
             (transform_float e.wex4) (transform_float e.wey4)
+            (omo ())
+            (title path_id)
         | Group_edge e ->  ()
       ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
     !res
@@ -863,7 +866,8 @@ module Dep2pict = struct
         (fun e -> match e with 
           | Word_edge e ->
             graph.edges <- Edges.add 
-              (Group_edge {gefrom_node=e.wefrom_node;
+              (Group_edge {  gedge_id = e.edge_id;
+                             gefrom_node=e.wefrom_node;
                            geto_node=e.weto_node;
                            gecolor=e.wecolor;
                            geforecolor=e.weforecolor;
@@ -1612,11 +1616,14 @@ module Dep2pict = struct
 	  res := !res^"<marker id=\"markerendgroup_"^(soi e.geindex)^"\" markerWidth=\"5\" markerHeight=\"5\" markerUnits=\"userSpaceOnUse\" orient=\"auto\" refX=\"2\" refY=\"2\">\n";
 	  res := !res^"<path d=\"M0,0 l4,2 l-4,2 z\" style=\"fill:"^e.gecolor^";\"/>\n";
 	  res := !res^"</marker>\n";
+          let label_id = Printf.sprintf "label__%s" e.gedge_id in
+          let path_id = Printf.sprintf "path__%s" e.gedge_id in
 	  if (e.gelabel<>"")
           then (
 	    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.gelabel in
-	    res := Printf.sprintf "%s<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\">%s</text>\n"
+	    res := Printf.sprintf "%s<text id=\"%s\" x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:%s;text-align:%s\" %s>%s%s</text>\n"
 	      !res
+              label_id
 	      (if (e.gelabel_align==0)
                then (
 	         (transform_float (float_of_int (abs(truncate(e.gex3-.e.gex2)))/.2.+.(min e.gex3 e.gex2)+.e.gelabel_offset_pos-.e.gelabel_offset_neg))
@@ -1635,9 +1642,11 @@ module Dep2pict = struct
 	      graph.fontname
 	      (if (e.gelabel_align==0) then ( "middle" ) else if (e.gelabel_align==1) then ( "end" ) else if (e.gelabel_align== 2) then ( "start" ) else ( "middle" ))
 	      (if (e.gelabel_align==0) then ( "center" ) else if (e.gelabel_align==1) then ( "right" ) else if (e.gelabel_align== 2) then ( "left" ) else ( "center" ))
+              (omo ())
+              (title label_id)
 	      (svg_escape e.gelabel)
 	  );
-	  res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill-opacity=\"0.0\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" />\n" !res 
+	  res := Printf.sprintf "%s<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" %s>%s</path>\n" !res 
 	    (if e.georiented then Printf.sprintf "marker-end:url(#markerendgroup_%i);" e.geindex else "")
             (match e.gestyle with
               | "dot" -> "stroke-dasharray:1,1;"
@@ -1659,7 +1668,9 @@ module Dep2pict = struct
 	    (transform_float e.gex3 )
 	    (transform_float (e.gey3+.4.))
 	    (transform_float e.gex4)
-	    (transform_float e.gey4);
+	    (transform_float e.gey4)
+            (omo ())
+            (title path_id)
     ) edges2;
     !res
       
@@ -1698,9 +1709,10 @@ module Dep2pict = struct
       | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
       | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
 
-  let fromXmlFileToSvgFile input output n = 
+  let fromXmlFileToSvgFile ?(debug=false) input output n = 
     handle 
       (fun () ->
+        Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
         let xml_string = Dep2pict_utils.readFile input in 
         let graph = Dep2pict_Xml_Parser.parse xml_string n in
@@ -1712,9 +1724,10 @@ module Dep2pict = struct
         (width,height)
       )
 
-  let fromDepFileToSvgFile input output = 
+  let fromDepFileToSvgFile ?(debug=false) input output = 
     handle 
       (fun () ->
+        Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
         let dep_string = Dep2pict_utils.readFile input in 
         let graph = proceed dep_string in
@@ -1725,9 +1738,10 @@ module Dep2pict = struct
         (width,height)
       )	
       
-  let fromXmlFileToSvgString input n = 
+  let fromXmlFileToSvgString ?(debug=false) input n = 
     handle 
       (fun () ->
+        Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
         let xml_string = Dep2pict_utils.readFile input in 
         let graph = Dep2pict_Xml_Parser.parse xml_string n in
@@ -1792,9 +1806,10 @@ module Dep2pict = struct
         svg
       )	
 
-  let fromConllFileToSvgFile ?(lemma=true) ?(fs=true) input output =
+  let fromConllFileToSvgFile ?(debug=false)  ?(lemma=true) ?(fs=true) input output =
     handle 
       (fun () ->
+        Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
         let dep_string = from_conll ~lemma ~fs input in 
         let graph = proceed dep_string in

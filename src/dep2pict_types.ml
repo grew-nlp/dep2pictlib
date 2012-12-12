@@ -1,4 +1,5 @@
 type word = {
+  input_id: string;
 	mutable windex:int;
 	(* svg attributes *)
 	mutable wx:float;
@@ -99,6 +100,7 @@ let get_group gindex nodes =
 	List.hd (Nodes.elements tmp)
 
 type words_edges = {
+  mutable edge_id: string;
 	(* dep attributes *)
 	mutable wefrom_node:int;
 	mutable weto_node:int;
@@ -125,6 +127,7 @@ type words_edges = {
 }
 
 type groups_edges = {
+  mutable gedge_id: string;
 	(* dep attributes *)
 	mutable gefrom_node:int;
 	mutable geto_node:int;

@@ -66,19 +66,19 @@ open Dep2pict_global
 %%
 
 main: 
-	| graph_gr words option(groups) edges EOF									{ !Dep2pict_global.graph }
-	| graph words edges EOF														{ !Dep2pict_global.graph }
+        | graph_gr words option(groups) edges EOF   { !Dep2pict_global.graph }
+        | graph words edges EOF                     { !Dep2pict_global.graph }
 
-	
+ 
 /*============================================================================*/
 /* [GRAPH] & [GRAPH_GR]                                                       */
 /*============================================================================*/
 
-graph_gr:
-	| GR_GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET) 		{ !Dep2pict_global.graph.gr_graph <- true; }
+graph_gr: 
+        | GR_GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET)       { !Dep2pict_global.graph.gr_graph <- true; }
 	
 graph:
-	| GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET) 		{ !Dep2pict_global.graph.gr_graph <- false;}
+        | GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET) 	        { !Dep2pict_global.graph.gr_graph <- false;}
 
 
 /*==================================================*/
@@ -86,14 +86,14 @@ graph:
 /*==================================================*/
 
 graph_properties:
-	| BACKGROUND EQUAL v = VALUE												{ !Dep2pict_global.graph.background <- v}
-	| BACKGROUND EQUAL v = QUOTED_STRING										{ !Dep2pict_global.graph.background <- v}
+	| BACKGROUND EQUAL v = VALUE										{ !Dep2pict_global.graph.background <- v}
+	| BACKGROUND EQUAL v = QUOTED_STRING									{ !Dep2pict_global.graph.background <- v}
 	
-	| VSPACE EQUAL v = INT 														{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
-	| VSPACE EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
+	| VSPACE EQUAL v = INT 											{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
+	| VSPACE EQUAL v = QUOTED_STRING									{ !Dep2pict_global.graph.vspace <- Dep2pict_utils.fos v}
 	
-	| HSPACE EQUAL v = INT 														{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
-	| HSPACE EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
+	| HSPACE EQUAL v = INT 											{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
+	| HSPACE EQUAL v = QUOTED_STRING									{ !Dep2pict_global.graph.hspace <- Dep2pict_utils.fos v}
 	
 	| OPACITY EQUAL v = INT														{ !Dep2pict_global.graph.opacity <- (Dep2pict_utils.foi (Dep2pict_utils.ios v))/.100.}
 	| OPACITY EQUAL v = QUOTED_STRING											{ !Dep2pict_global.graph.opacity <- (Dep2pict_utils.foi (Dep2pict_utils.ios v))/.100.}
@@ -143,36 +143,34 @@ groups:
 
 
 group:
-	id = VALUE delimited(LEFT_BRACKET, separated_list(SEMI,option(group_properties)), RIGHT_BRACKET) { 
-		!Dep2pict_global.group.gindex <- !Dep2pict_global.index;
-		begin 
-			try 
-				ignore(StringMap.find id !Dep2pict_global.i);
-				raise (Id_already_in_use id)
-			with Not_found ->
-				Dep2pict_global.i := StringMap.add id (!Dep2pict_global.group.gindex,G) !Dep2pict_global.i
-		end;
-		incr Dep2pict_global.index;
-		if (!Dep2pict_global.graph.gr_graph) then (
-			!Dep2pict_global.graph.nodes <- Nodes.add (Group !Dep2pict_global.group) !Dep2pict_global.graph.nodes;
-		);
-		Dep2pict_global.group := {
-			gindex=(-1);
-			gid="";
-			gx=0.;
-			gy=0.;
-			gwidth=0.;
-			gheight=0.;
-			gnodes=[];
-			gbordercolor="black";
-			gnb_edges_left=0;
-			gnb_edges_right=0;
-			gindex_x=0;
-			gbackground="white";
-			gsubword="";
-			gsupword="";
-		}
-	}
+	| id = VALUE delimited(LEFT_BRACKET, separated_list(SEMI,option(group_properties)), RIGHT_BRACKET)
+          { 
+            !Dep2pict_global.group.gindex <- !Dep2pict_global.index;
+            begin 
+	      try ignore(StringMap.find id !Dep2pict_global.i); raise (Id_already_in_use id)
+	      with Not_found -> Dep2pict_global.i := StringMap.add id (!Dep2pict_global.group.gindex,G) !Dep2pict_global.i
+            end;
+            incr Dep2pict_global.index;
+            if !Dep2pict_global.graph.gr_graph
+            then (!Dep2pict_global.graph.nodes <- Nodes.add (Group !Dep2pict_global.group) !Dep2pict_global.graph.nodes;);
+
+            Dep2pict_global.group := {
+	      gindex=(-1);
+	      gid="";
+	      gx=0.;
+	      gy=0.;
+	      gwidth=0.;
+	      gheight=0.;
+	      gnodes=[];
+	      gbordercolor="black";
+	      gnb_edges_left=0;
+	      gnb_edges_right=0;
+	      gindex_x=0;
+	      gbackground="white";
+	      gsubword="";
+	      gsupword="";
+            }
+          }
 
 
 /*===================================================*/
@@ -180,43 +178,45 @@ group:
 /*===================================================*/
 
 interval:
-	| v1 = VALUE DDOT v2 = VALUE { (v1,v2) }
+	| v1 = VALUE DDOT v2 = VALUE      { (v1,v2) }
 
 group_properties:																
-	| WORDS_ATT EQUAL inter = delimited(LEFT_CROC,interval,RIGHT_CROC)			{ 
-			if (!Dep2pict_global.graph.gr_graph) then (
-				let f = fst inter and t = snd inter in
-				let fi = begin 
-				try
-					fst (StringMap.find f !Dep2pict_global.i);
-				with Not_found -> raise (Cant_find_index f)
-				end in
-				let ti = begin 
-				try
-					fst (StringMap.find t !Dep2pict_global.i);
-				with Not_found -> raise (Cant_find_index t)
-				end in
-				if (fi > ti) then (
-					raise (Cant_find_index (Printf.sprintf "%s to %s" f t));
-				) else if (ti == fi) then (
-					!Dep2pict_global.group.gnodes <- [fi]
-				) else (
-					let nodes = ref [] in
-					for i = fi to ti do
-						nodes := i::(!nodes)
-					done;
-					!Dep2pict_global.group.gnodes <- List.rev !nodes
-				)
-			)
-		}
-	| BORDER_COLOR EQUAL v = VALUE 												{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }
-	| BORDER_COLOR EQUAL v = QUOTED_STRING										{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }	
+	| WORDS_ATT EQUAL inter = delimited(LEFT_CROC,interval,RIGHT_CROC)			
+          { 
+            if (!Dep2pict_global.graph.gr_graph) 
+            then
+              begin
+	        let f = fst inter and t = snd inter in
+	        let fi =
+	          try fst (StringMap.find f !Dep2pict_global.i);
+	          with Not_found -> raise (Cant_find_index f) in
+	        let ti =
+	          try fst (StringMap.find t !Dep2pict_global.i);
+	          with Not_found -> raise (Cant_find_index t) in
+	        if fi > ti
+                then raise (Cant_find_index (Printf.sprintf "%s to %s" f t)) 
+                else 
+                  if ti = fi 
+                  then !Dep2pict_global.group.gnodes <- [fi]
+                  else
+                    begin
+	              let nodes = ref [] in
+	              for i = fi to ti do
+		        nodes := i::(!nodes)
+	              done;
+	              !Dep2pict_global.group.gnodes <- List.rev !nodes
+	            end
+	      end
+          }
+
+	| BORDER_COLOR EQUAL v = VALUE 			{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }
+	| BORDER_COLOR EQUAL v = QUOTED_STRING		{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbordercolor <- v }	
 	
-	| BACKGROUND EQUAL v = VALUE 												{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
-	| BACKGROUND EQUAL v = QUOTED_STRING										{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
+	| BACKGROUND EQUAL v = VALUE 			{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
+	| BACKGROUND EQUAL v = QUOTED_STRING		{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gbackground <- v }
 	
-	| SUBWORD EQUAL s = QUOTED_STRING			 								{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsubword <- s }
-	| SUPWORD EQUAL s = QUOTED_STRING			 								{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsupword <- s }
+	| SUBWORD EQUAL s = QUOTED_STRING		{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsubword <- s }
+	| SUPWORD EQUAL s = QUOTED_STRING		{ if (!Dep2pict_global.graph.gr_graph) then !Dep2pict_global.group.gsupword <- s }
 
 
 /*============================================================================*/
@@ -235,11 +235,13 @@ word:
 				ignore(StringMap.find id !Dep2pict_global.i);
 				raise (Id_already_in_use id)
 			with Not_found ->
-				Dep2pict_global.i := StringMap.add id (!Dep2pict_global.word.windex,W) !Dep2pict_global.i
+                          Dep2pict_global.word := {!Dep2pict_global.word with input_id = id};
+			  Dep2pict_global.i := StringMap.add id (!Dep2pict_global.word.windex,W) !Dep2pict_global.i
 		end;
 		incr Dep2pict_global.index;
 		!Dep2pict_global.graph.nodes <- Nodes.add (Word !Dep2pict_global.word) !Dep2pict_global.graph.nodes;
 		Dep2pict_global.word := {
+                  input_id ="Unset.2";
 			windex=(-1);
 			wx=0.;
 			wy=0.;
@@ -293,119 +295,129 @@ edges:
 
 
 edge:
-	n1 = VALUE ARROW n2 = VALUE delimited(LEFT_BRACKET, separated_list(SEMI, option(edge_properties)), RIGHT_BRACKET)  {
-			let first_node = begin 
-			try
-				StringMap.find n1 !Dep2pict_global.i;
-			with Not_found -> raise (Cant_find_index n1)
-			end in
-			let second_node = begin 
-			try
-				StringMap.find n2 !Dep2pict_global.i;
-			with Not_found -> raise (Cant_find_index n2)
-			end in
-		Dep2pict_global.is_for_words := (snd first_node) == W && (snd second_node) == W;
-		if (!Dep2pict_global.is_for_words) then (
-			!Dep2pict_global.wedge.wefrom_node <- fst first_node;
-			!Dep2pict_global.wedge.weto_node <- fst second_node;
-			!Dep2pict_global.wedge.wecolor <- !Dep2pict_global.tr.tr_color;
-			!Dep2pict_global.wedge.weforecolor <- !Dep2pict_global.tr.tr_forecolor;
-			!Dep2pict_global.wedge.welabel_align <- !Dep2pict_global.tr.tr_align;
-			!Dep2pict_global.wedge.welabel <- !Dep2pict_global.tr.tr_label;
-			!Dep2pict_global.wedge.wetop <- !Dep2pict_global.tr.tr_top;
-			!Dep2pict_global.wedge.westyle <- !Dep2pict_global.tr.tr_style;
-			!Dep2pict_global.wedge.welabel_offset_neg <- !Dep2pict_global.tr.tr_label_offset_neg;
-			!Dep2pict_global.wedge.welabel_offset_pos <- !Dep2pict_global.tr.tr_label_offset_pos; 
-			!Dep2pict_global.wedge.weoriented <- !Dep2pict_global.tr.tr_oriented;
-			if (!Dep2pict_global.wedge.wefrom_node == !Dep2pict_global.wedge.weto_node) then ( 
-				raise (Dep2pict_utils.Loop_in_dependencies (Printf.sprintf "from '%d' to '%d'" !Dep2pict_global.wedge.wefrom_node !Dep2pict_global.wedge.weto_node))
-			);
-			!Dep2pict_global.graph.edges <- Edges.add (Word_edge !Dep2pict_global.wedge) !Dep2pict_global.graph.edges;
-			Dep2pict_global.wedge := {
-				wefrom_node = (-1);
-				weto_node = (-1);
-				wecolor = "black";
-				weforecolor = "black";
-				westyle="solid";
-				weindex = Edges.cardinal !Dep2pict_global.graph.edges;
-				welevel = 0.;
-				welabel_offset_pos=0.;
-				welabel_offset_neg=0.;
-				welabel_align=0;
-				welabel = "";
-				wetop=true;
-				weoriented=true;
-				wex1 = 0.;
-				wex2 = 0.;
-				wex3 = 0.;
-				wex4 = 0.;
-				wey1 = 0.;
-				wey2 = 0.;
-				wey3 = 0.;
-				wey4 = 0.;
-			};
-			Dep2pict_global.tr := { Dep2pict_types.tr_align= 0; 
-			  	tr_label= "";
-				tr_forecolor= "black";
-				tr_color= "black";
-				tr_style= "solid";
-				tr_top= true;
-				tr_label_offset_pos= 0.;
-				tr_label_offset_neg= 0.;
-				tr_oriented=true;
-			}
-		) else if (!Dep2pict_global.graph.gr_graph) then (
-			
-			!Dep2pict_global.gedge.gefrom_node <- fst first_node;
-			!Dep2pict_global.gedge.geto_node <- fst second_node;
-			!Dep2pict_global.gedge.gecolor <- !Dep2pict_global.tr.tr_color;
-			!Dep2pict_global.gedge.geforecolor <- !Dep2pict_global.tr.tr_forecolor;
-			!Dep2pict_global.gedge.gelabel_align <- !Dep2pict_global.tr.tr_align;
-			!Dep2pict_global.gedge.gelabel <- !Dep2pict_global.tr.tr_label;
-			!Dep2pict_global.gedge.gestyle <- !Dep2pict_global.tr.tr_style;
-			!Dep2pict_global.gedge.gelabel_offset_neg <- !Dep2pict_global.tr.tr_label_offset_neg;
-			!Dep2pict_global.gedge.gelabel_offset_pos <- !Dep2pict_global.tr.tr_label_offset_pos; 
-			!Dep2pict_global.gedge.gefrom_node <- fst first_node;
-			!Dep2pict_global.gedge.geto_node <- fst second_node;
-			!Dep2pict_global.gedge.georiented <- !Dep2pict_global.tr.tr_oriented;
-			if (!Dep2pict_global.gedge.gefrom_node == !Dep2pict_global.gedge.geto_node) then ( 
-				raise (Dep2pict_utils.Loop_in_dependencies (Printf.sprintf "from '%d' to '%d'" !Dep2pict_global.gedge.gefrom_node !Dep2pict_global.gedge.geto_node))
-			);
-			!Dep2pict_global.graph.edges <- Edges.add (Group_edge !Dep2pict_global.gedge) !Dep2pict_global.graph.edges;
-			Dep2pict_global.gedge := {
-				gefrom_node = (-1);
-				geto_node = (-1);
-				gecolor = "black";
-				geforecolor = "black";
-				geindex = Edges.cardinal !Dep2pict_global.graph.edges;
-				gestyle="solid";
-				gelevel = 0.;
-				gelabel = "";
-				gelabel_offset_pos=0.;
-				gelabel_offset_neg=0.;
-				gelabel_align=0;
-				georiented=true;
-				gex1 = 0.;
-				gex2 = 0.;
-				gex3 = 0.;
-				gex4 = 0.;
-				gey1 = 0.;
-				gey2 = 0.;
-				gey3 = 0.;
-				gey4 = 0.;
-				gefrom_word=false;
-			};
-			Dep2pict_global.tr := { Dep2pict_types.tr_align= 0; 
-			  	tr_label= "";
-				tr_forecolor= "black";
-				tr_color= "black";
-				tr_style= "solid";
-				tr_top= true;
-				tr_label_offset_pos= 0.;
-				tr_label_offset_neg= 0.;
-				tr_oriented=true;
-			}
-		)
+	| n1 = VALUE ARROW n2 = VALUE delimited(LEFT_BRACKET, separated_list(SEMI, option(edge_properties)), RIGHT_BRACKET)
+          {
+            let first_node =
+	      try StringMap.find n1 !Dep2pict_global.i;
+	      with Not_found -> raise (Cant_find_index n1) in
+	    let second_node =
+	      try StringMap.find n2 !Dep2pict_global.i;
+	      with Not_found -> raise (Cant_find_index n2) in
+	    Dep2pict_global.is_for_words := (snd first_node) = W && (snd second_node) = W;
+	    if !Dep2pict_global.is_for_words
+            then
+              begin
+                !Dep2pict_global.wedge.edge_id <- Printf.sprintf "%s__%s__%s" n1 n2 !Dep2pict_global.tr.tr_label;
+
+		!Dep2pict_global.wedge.wefrom_node <- fst first_node;
+		!Dep2pict_global.wedge.weto_node <- fst second_node;
+		!Dep2pict_global.wedge.wecolor <- !Dep2pict_global.tr.tr_color;
+		!Dep2pict_global.wedge.weforecolor <- !Dep2pict_global.tr.tr_forecolor;
+		!Dep2pict_global.wedge.welabel_align <- !Dep2pict_global.tr.tr_align;
+		!Dep2pict_global.wedge.welabel <- !Dep2pict_global.tr.tr_label;
+		!Dep2pict_global.wedge.wetop <- !Dep2pict_global.tr.tr_top;
+		!Dep2pict_global.wedge.westyle <- !Dep2pict_global.tr.tr_style;
+		!Dep2pict_global.wedge.welabel_offset_neg <- !Dep2pict_global.tr.tr_label_offset_neg;
+		!Dep2pict_global.wedge.welabel_offset_pos <- !Dep2pict_global.tr.tr_label_offset_pos; 
+		!Dep2pict_global.wedge.weoriented <- !Dep2pict_global.tr.tr_oriented;
+
+		if (!Dep2pict_global.wedge.wefrom_node == !Dep2pict_global.wedge.weto_node)
+                then (raise (Dep2pict_utils.Loop_in_dependencies (Printf.sprintf "from '%d' to '%d'" !Dep2pict_global.wedge.wefrom_node !Dep2pict_global.wedge.weto_node)));
+
+		!Dep2pict_global.graph.edges <- Edges.add (Word_edge !Dep2pict_global.wedge) !Dep2pict_global.graph.edges;
+		Dep2pict_global.wedge := {
+                  edge_id = "Unset";
+		  wefrom_node = (-1);
+		  weto_node = (-1);
+		  wecolor = "black";
+		  weforecolor = "black";
+		  westyle="solid";
+		  weindex = Edges.cardinal !Dep2pict_global.graph.edges;
+		  welevel = 0.;
+		  welabel_offset_pos=0.;
+		  welabel_offset_neg=0.;
+		  welabel_align=0;
+		  welabel = "";
+		  wetop=true;
+		  weoriented=true;
+		  wex1 = 0.;
+		  wex2 = 0.;
+		  wex3 = 0.;
+		  wex4 = 0.;
+		  wey1 = 0.;
+		  wey2 = 0.;
+		  wey3 = 0.;
+		  wey4 = 0.;
+		};
+		Dep2pict_global.tr := {
+                  Dep2pict_types.tr_align= 0; 
+		  tr_label= "";
+		  tr_forecolor= "black";
+		  tr_color= "black";
+		  tr_style= "solid";
+		  tr_top= true;
+		  tr_label_offset_pos= 0.;
+		  tr_label_offset_neg= 0.;
+		  tr_oriented=true;
+		}
+	      end
+            else
+              if !Dep2pict_global.graph.gr_graph
+              then
+                begin
+                  !Dep2pict_global.gedge.gedge_id <- Printf.sprintf "%s__%s__%s" n1 n2 !Dep2pict_global.tr.tr_label;
+
+		  !Dep2pict_global.gedge.gefrom_node <- fst first_node;
+		  !Dep2pict_global.gedge.geto_node <- fst second_node;
+		  !Dep2pict_global.gedge.gecolor <- !Dep2pict_global.tr.tr_color;
+		  !Dep2pict_global.gedge.geforecolor <- !Dep2pict_global.tr.tr_forecolor;
+		  !Dep2pict_global.gedge.gelabel_align <- !Dep2pict_global.tr.tr_align;
+		  !Dep2pict_global.gedge.gelabel <- !Dep2pict_global.tr.tr_label;
+		  !Dep2pict_global.gedge.gestyle <- !Dep2pict_global.tr.tr_style;
+		  !Dep2pict_global.gedge.gelabel_offset_neg <- !Dep2pict_global.tr.tr_label_offset_neg;
+		  !Dep2pict_global.gedge.gelabel_offset_pos <- !Dep2pict_global.tr.tr_label_offset_pos; 
+		  !Dep2pict_global.gedge.gefrom_node <- fst first_node;
+		  !Dep2pict_global.gedge.geto_node <- fst second_node;
+		  !Dep2pict_global.gedge.georiented <- !Dep2pict_global.tr.tr_oriented;
+		  if (!Dep2pict_global.gedge.gefrom_node == !Dep2pict_global.gedge.geto_node)
+                  then (raise (Dep2pict_utils.Loop_in_dependencies (Printf.sprintf "from '%d' to '%d'" !Dep2pict_global.gedge.gefrom_node !Dep2pict_global.gedge.geto_node)));
+		  !Dep2pict_global.graph.edges <- Edges.add (Group_edge !Dep2pict_global.gedge) !Dep2pict_global.graph.edges;
+		  Dep2pict_global.gedge := {
+  gedge_id = "Unset";
+		    gefrom_node = (-1);
+		    geto_node = (-1);
+		    gecolor = "black";
+		    geforecolor = "black";
+		    geindex = Edges.cardinal !Dep2pict_global.graph.edges;
+		    gestyle="solid";
+		    gelevel = 0.;
+		    gelabel = "";
+		    gelabel_offset_pos=0.;
+		    gelabel_offset_neg=0.;
+		    gelabel_align=0;
+		    georiented=true;
+		    gex1 = 0.;
+		    gex2 = 0.;
+		    gex3 = 0.;
+		    gex4 = 0.;
+		    gey1 = 0.;
+		    gey2 = 0.;
+		    gey3 = 0.;
+		    gey4 = 0.;
+		    gefrom_word=false;
+		  };
+		  Dep2pict_global.tr := {
+                    Dep2pict_types.tr_align= 0; 
+		    tr_label= "";
+		    tr_forecolor= "black";
+		    tr_color= "black";
+		    tr_style= "solid";
+		    tr_top= true;
+		    tr_label_offset_pos= 0.;
+		    tr_label_offset_neg= 0.;
+		    tr_oriented=true;
+		  }
+		end
 	}
 
 edge_properties:
