@@ -1,12 +1,7 @@
-(**
- Quelques fonctions plus utiles les unes que les autres
- *)
-
 open Dep2pict_types
 
 let transform_float strf = 
-(*	Printf.printf "%f :: %f\n" strf (float_of_int (int_of_float strf));*)
-	if ((strf -. (float_of_int (int_of_float strf))) = 0.) then
+	if (strf -. (float_of_int (int_of_float strf))) = 0. then
 		let s = (Printf.sprintf "%.0f" strf) in
 		s
 	else

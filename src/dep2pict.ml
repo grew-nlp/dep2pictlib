@@ -1,5 +1,6 @@
 open Printf
 open Log
+open Sys
 (** 
     Module principal de la librairie
 *)
@@ -7,7 +8,6 @@ open Log
 open Dep2pict_types
 open Dep2pict_utils
 open Font_utilities
-open Sys
 open Dep2pict_xmlparser;;
 
 at_exit (Font_utilities.remove_tmp_file)
@@ -22,7 +22,7 @@ module Dep2pict = struct
   exception Rsvg_convert_unavailable
   exception Id_already_in_use_ of string
       
-  (* the code to add in svn item to react "on mouse over" *)
+  (* the code to add in svn item to react "on mouse over" when svg is produced with debug option *)
   let omo () = 
     if !Dep2pict_global.debug 
     then "onmouseover=\"evt.target.setAttribute('opacity', '0.5');\" onmouseout=\"evt.target.setAttribute('opacity','1)');\""
@@ -42,7 +42,7 @@ module Dep2pict = struct
     Printf.bprintf buff "[WORDS] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-        | [ num; phon; lem; pos1; pos2; morph; gov; dep_lab; _; _ ] ->
+        | [ num; phon; lem; _; pos2; morph; _; _; _; _ ] ->
           let out_lem = 
             if lemma 
             then sprintf "%s:C:blue#" (if lem = "\"" then "\\\"" else lem)
@@ -53,15 +53,11 @@ module Dep2pict = struct
             else "# " in
 
           let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
-          (* (if lemma = "\"" then "\\\"" else lemma) *)
-          (* pos2 *)
-          (* (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s)) in *)
 
-          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
+          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"}\n" 
             num
             (if phon = "\"" then "\\\"" else phon)
             subword
-            (if dep_lab="ROOT" then "; bold" else "")
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
           
       ) lines;
@@ -70,9 +66,16 @@ module Dep2pict = struct
     Printf.bprintf buff "[EDGES] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-        | [ num; phon; lemma; pos1; pos2; morph; gov; dep_lab; _; _ ] -> 
-          if gov <> "0" 
-          then Printf.bprintf buff "  N_%s -> N_%s { label=\"%s\"}\n" gov num dep_lab
+        | [ num; _; _; _; _; _; govs; dep_labs; _; _ ] ->
+          let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
+          let first = ref true in
+          List.iter
+            (fun (gov, dep_lab) -> 
+              if gov <> "0" 
+              then Printf.bprintf buff "  N_%s -> N_%s { label=\"%s\"%s}\n"
+                gov num dep_lab (if not !first then "; bottom" else "");
+              first := false
+            ) gov_labs
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
     Printf.bprintf buff "}\n";
@@ -330,6 +333,7 @@ module Dep2pict = struct
 
                 (transform_float fst_pt_x) (transform_float (fst_pt_y+.2.)) (* <- *)
                 (transform_float fth_pt_x) (transform_float (fst_pt_y+.2.)) (* -> *)
+
                 (transform_float fth_pt_x) (transform_float (fth_pt_y+.h99+.3.)) (* | *)
                 (transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.)) (* / *)
                 (transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.)) (* - *)
@@ -1640,8 +1644,8 @@ module Dep2pict = struct
 	      e.geforecolor
 	      graph.edge_label_size
 	      graph.fontname
-	      (if (e.gelabel_align==0) then ( "middle" ) else if (e.gelabel_align==1) then ( "end" ) else if (e.gelabel_align== 2) then ( "start" ) else ( "middle" ))
-	      (if (e.gelabel_align==0) then ( "center" ) else if (e.gelabel_align==1) then ( "right" ) else if (e.gelabel_align== 2) then ( "left" ) else ( "center" ))
+	      (match e.gelabel_align with 1 -> "end" | 2 -> "start" | _ -> "middle")
+	      (match e.gelabel_align with 1 -> "right" | 2 -> "left" | _ -> "center")
               (omo ())
               (title label_id)
 	      (svg_escape e.gelabel)
