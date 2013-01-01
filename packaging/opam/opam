@@ -1,0 +1,9 @@
+opam-version: "1"
+maintainer: "Bruno.Guillaume@loria.fr"
+build: [
+  ["./configure"]
+  ["make" "opt"]
+  ["make" "install"]
+]
+depends: ["ANSITerminal" "libcaml-log" "cairo" "menhir" "xml-light"]
+
