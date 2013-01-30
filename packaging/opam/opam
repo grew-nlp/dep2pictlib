@@ -5,5 +5,5 @@ build: [
   ["make" "opt"]
   ["make" "install"]
 ]
-depends: ["ANSITerminal" "libcaml-log" "cairo" "menhir" "xml-light"]
+depends: ["ANSITerminal" "libcaml-log" "cairo1" "menhir" "xml-light"]
 
