@@ -21,7 +21,7 @@ module Dep2pict = struct
   exception Rsvg_unavailable
   exception Rsvg_convert_unavailable
   exception Id_already_in_use_ of string
-      
+  exception Conll_format of string
   (* the code to add in svn item to react "on mouse over" when svg is produced with debug option *)
   let omo () = 
     if !Dep2pict_global.debug 
@@ -34,30 +34,48 @@ module Dep2pict = struct
     else ""
 
   (* ----------------------------------------------------------------------------- *)
-  let from_conll ?(lemma=true) ?(fs=true) input_file = 
+  let label_spec conll_label =
+    match Str.bounded_split (Str.regexp ":") conll_label 2 with
+      | ["S"; lab] -> sprintf "label=\"%s\"; color=red; forecolor=red" lab
+      | ["D"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
+      | _ -> sprintf "label=\"%s\"" conll_label
+
+  (* ----------------------------------------------------------------------------- *)
+  let parse_feat s = match Str.split (Str.regexp "=") s with [f;v] -> (f,v) | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
+
+  let from_conll ?(features="") input_file = 
+
+    let feat_test char = String.contains features 'A' || String.contains features char in
+
     let lines = Dep2pict_utils.read_lines input_file in
     let buff = Buffer.create 32 in
-    Printf.bprintf buff "[GRAPH] {scale=200; edge_label_size=8}\n";
+    Printf.bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
 
     Printf.bprintf buff "[WORDS] {\n";
-    List.iter 
+    List.iter
       (fun line -> match Str.split (Str.regexp "\t") line with
-        | [ num; phon; lem; _; pos2; morph; _; _; _; _ ] ->
-          let out_lem = 
-            if lemma 
-            then sprintf "%s:C:blue#" (if lem = "\"" then "\\\"" else lem)
-            else "" in
-          let out_fs =
-            if fs
-            then (match morph with "_" -> "" | s -> "#"^(Str.global_replace (Str.regexp "|") "#" s))
-            else "# " in
+        | [ num; phon; lem; pos; _; morph; _; _; _; _ ] ->
+          let fs = match morph with
+            | "_" -> []
+            | s -> List.map parse_feat (Str.split (Str.regexp "|") s) in
+          
+          (* is the word semantically void (grey word) *)
+          let void_sem = try List.assoc "sem" fs = "void" with Not_found -> false in
+          
+          let b = Buffer.create 32 in
+          bprintf b "%s" pos;
+          if feat_test 'l' then bprintf b "#%s" (if lem = "\"" then "\\\"" else lem);
+          List.iter 
+            (fun (fn, fv) ->
+              if fn<>"sem" && feat_test fn.[0] then bprintf b "#%s=%s" fn fv
+            ) fs;
+          let subword = Buffer.contents b in
 
-          let subword = sprintf "%s%s:C:green%s" out_lem pos2 out_fs in
-
-          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"}\n" 
+          Printf.bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
             num
             (if phon = "\"" then "\\\"" else phon)
             subword
+            (if void_sem then "; forecolor=\"#AAAAAA\"; subcolor=\"#AAAAAA\"" else "")
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
           
       ) lines;
@@ -68,13 +86,10 @@ module Dep2pict = struct
       (fun line -> match Str.split (Str.regexp "\t") line with
         | [ num; _; _; _; _; _; govs; dep_labs; _; _ ] ->
           let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
-          let first = ref true in
           List.iter
             (fun (gov, dep_lab) -> 
               if gov <> "0" 
-              then Printf.bprintf buff "  N_%s -> N_%s { label=\"%s\"%s}\n"
-                gov num dep_lab (if not !first then "; bottom" else "");
-              first := false
+              then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
             ) gov_labs
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
@@ -1810,12 +1825,12 @@ module Dep2pict = struct
         svg
       )	
 
-  let fromConllFileToSvgFile ?(debug=false)  ?(lemma=true) ?(fs=true) input output =
+  let fromConllFileToSvgFile ?(debug=false) ?(features="") input output =
     handle 
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = from_conll ~lemma ~fs input in 
+        let dep_string = from_conll ~features input in 
         let graph = proceed dep_string in
         let (svg,width,height) = graph_to_svg graph in
         let out = open_out output in
@@ -1857,9 +1872,9 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height)
 
-  let fromConllFileToPng ?(lemma=true) ?(fs=true) input output =
+  let fromConllFileToPng ?(features="") input output =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~features input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -1903,9 +1918,9 @@ module Dep2pict = struct
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromConllFileToPdf ?(lemma=true) ?(fs=true) input output =
+  let fromConllFileToPdf ?(features="") input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~lemma ~fs input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~features input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
