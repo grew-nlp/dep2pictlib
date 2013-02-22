@@ -1701,21 +1701,29 @@ module Dep2pict = struct
     let edges2 = groups_edges_to_svg graph in
     let (height,width,trans_y,trans_x) = get_dimension graph in
     let scale = (float_of_int graph.scale) /. 100. in
-    ("<?xml version=\"1.0\" standalone=\"no\"?>\n"
-     ^"<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n"
-     ^"\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n"
-     ^"<!-- Created with dep2pict "^VERSION^" -->\n"
-     ^"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\">\n"
-     ^"<rect x=\"0\" y=\"0\" width=\""^transform_float(width*.scale)^"\" height=\""^transform_float(height*.scale +. 2.)^"\" style=\"fill:"^(graph.background)^";fill-opacity:"^(transform_float graph.opacity)^";\" />\n"
-     ^"<g  transform=\"translate("^transform_float(trans_x*.scale)^","^transform_float(trans_y*.scale)^") scale("^transform_float(scale)^","^transform_float(scale)^")\">\n"
-     ^nodes^"\n"
-     ^edges^"\n"
-     ^edges2^"\n"
-     ^"</g>\n"
-     ^"</svg>",
-     width*.scale,
-     height*.scale +. 2.
-    )
+    let version = VERSION in
+    let buff = Buffer.create 32 in
+    bprintf buff "<?xml version=\"1.0\" standalone=\"no\"?>\n";
+    bprintf buff "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n";
+    bprintf buff "\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n";
+    bprintf buff "<!-- Created with dep2pict %s -->\n" version;
+    bprintf buff "<?xml-stylesheet type=\"text/css\" href=\"style.css\" ?>\n";
+    bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" onload=\"init(evt)\" width=\"%s\" height=\"%s\">\n"
+      (transform_float(width*.scale)) (transform_float(height*.scale +. 2.));
+    
+    bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"http://ajax.googleapis.com/ajax/libs/jquery/1.8.3/jquery.min.js\"></script>\n";
+    bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"svg_cliquable.js\"></script>\n";
+
+    bprintf buff "<rect x=\"0\" y=\"0\" width=\"%s\" height=\"%s\" style=\"fill:%s;fill-opacity:%s;\" />\n"
+      (transform_float(width*.scale)) (transform_float(height*.scale +. 2.)) (graph.background) (transform_float graph.opacity);
+    bprintf buff "<g  transform=\"translate(%s,%s) scale(%s,%s)\">\n"
+      (transform_float(trans_x*.scale)) (transform_float(trans_y*.scale)) (transform_float scale) (transform_float scale );
+    bprintf buff "%s\n" nodes;
+    bprintf buff "%s\n" edges;
+    bprintf buff "%s\n" edges2;
+    bprintf buff "</g>\n";
+    bprintf buff "</svg>\n";
+    (Buffer.contents buff, width*.scale, height*.scale +. 2.)
 
   (* ----------------------------------------------------------------------------- *)
   (*******************************************)
