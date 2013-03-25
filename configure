@@ -2656,15 +2656,6 @@ fi
 		INFO=no
 
 	fi
-
-
-
-	# Checks for header files.
-
-	# Checks for typedefs, structures, and compiler characteristics.
-
-	# Checks for library functions.
-
 fi
 
 

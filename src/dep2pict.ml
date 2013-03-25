@@ -43,7 +43,7 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let parse_feat s = match Str.split (Str.regexp "=") s with [f;v] -> (f,v) | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
-  let from_conll ?(features="") input_file = 
+  let from_conll ?(features="") ?(eps_ref=false) input_file = 
 
     let feat_test char = String.contains features 'A' || String.contains features char in
 
@@ -59,8 +59,19 @@ module Dep2pict = struct
             | "_" -> []
             | s -> List.map parse_feat (Str.split (Str.regexp "|") s) in
           
-          (* is the word semantically void (grey word) *)
-          let void_sem = try List.assoc "sem" fs = "void" with Not_found -> false in
+          (* is the word semantically void -> red; epsilon -> blue *)
+          let color =
+            try
+              let sem = List.assoc "sem" fs in
+              if sem = "void"
+              then Some "red"
+              else Log.fcritical "Unknow value '%s' for feature 'sem'" sem
+            with Not_found ->
+              if num.[0] >= 'a' && num.[0] <= 'z'
+              then Some "blue"
+              else None in
+
+          (* let void_sem = try List.assoc "sem" fs = "void" with Not_found -> false in *)
           
           let b = Buffer.create 32 in
           bprintf b "%s" pos;
@@ -75,7 +86,7 @@ module Dep2pict = struct
             num
             (if phon = "\"" then "\\\"" else phon)
             subword
-            (if void_sem then "; forecolor=\"#AAAAAA\"; subcolor=\"#AAAAAA\"" else "")
+            (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
           
       ) lines;
@@ -84,13 +95,14 @@ module Dep2pict = struct
     Printf.bprintf buff "[EDGES] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
-        | [ num; _; _; _; _; _; govs; dep_labs; _; _ ] ->
+        | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
           let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
           List.iter
             (fun (gov, dep_lab) -> 
               if gov <> "0" 
               then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
-            ) gov_labs
+            ) gov_labs;
+          if eps_ref && gov_ref <> "_" then bprintf buff "  N_%s -> N_%s { style=dot; bottom; color=grey }\n" gov_ref num
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
     Printf.bprintf buff "}\n";
@@ -1833,12 +1845,12 @@ module Dep2pict = struct
         svg
       )	
 
-  let fromConllFileToSvgFile ?(debug=false) ?(features="") input output =
+  let fromConllFileToSvgFile ?(debug=false) ?(features="") ?(eps_ref=false) input output =
     handle 
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = from_conll ~features input in 
+        let dep_string = from_conll ~features ~eps_ref input in 
         let graph = proceed dep_string in
         let (svg,width,height) = graph_to_svg graph in
         let out = open_out output in
@@ -1880,9 +1892,9 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height)
 
-  let fromConllFileToPng ?(features="") input output =
+  let fromConllFileToPng ?(features="") ?(eps_ref=false) input output =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~features input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~features ~eps_ref input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -1926,9 +1938,9 @@ module Dep2pict = struct
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromConllFileToPdf ?(features="") input output =
+  let fromConllFileToPdf ?(features="") ?(eps_ref=false) input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~features input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~features ~eps_ref input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in

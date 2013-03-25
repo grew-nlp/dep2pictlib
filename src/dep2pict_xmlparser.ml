@@ -13,16 +13,16 @@ module Dep2pict_Xml_Parser = struct
       nodes=Nodes.empty; 
       edges=Edges.empty;  
       gr_graph=true;
-      scale=100;
+      scale=200;
       background="white"; 
       opacity=1.; 
       vspace=10.; 
       hspace=5.; 
       word_spacing=20.; 
-      subword_size=7;
+      subword_size=5;
       subgroup_size=7;
       supgroup_size=7;
-      edge_label_size=5;
+      edge_label_size=7;
       margin_bottom=10.; 
       margin_left=10.; 
       margin_right=10.; 
@@ -73,15 +73,15 @@ module Dep2pict_Xml_Parser = struct
       let dep_type = get_str_attribute wanted_dep "type" in
       !graph.gr_graph <- dep_type = "gr_graph";
       (* implied attributes *)
-      !graph.scale <- try_get_int_attribute wanted_dep "scale" 100;
+      !graph.scale <- try_get_int_attribute wanted_dep "scale" 200;
       !graph.background <- try_get_str_attribute wanted_dep "background" "white";
       !graph.opacity <- float_of_int (try_get_int_attribute wanted_dep "opacity" 100) /. 100.;
       !graph.vspace <- float_of_int (try_get_int_attribute wanted_dep "vspace" 10);
-      !graph.hspace <- float_of_int (try_get_int_attribute wanted_dep "hspace" 10);
+      !graph.hspace <- float_of_int (try_get_int_attribute wanted_dep "hspace" 5);
       !graph.fontname <- try_get_str_attribute wanted_dep "fontname" "Arial";
       !graph.word_spacing <- float_of_int (try_get_int_attribute wanted_dep "word_spacing" 20);
       !graph.word_size <- try_get_int_attribute wanted_dep "word_size" 12;
-      !graph.edge_label_size <- try_get_int_attribute wanted_dep "edge_label_size" 5;
+      !graph.edge_label_size <- try_get_int_attribute wanted_dep "edge_label_size" 7;
       !graph.subword_size <- try_get_int_attribute wanted_dep "subword_size" 7;
       !graph.subgroup_size <- try_get_int_attribute wanted_dep "subgroup_size" 7;
       !graph.supgroup_size <- try_get_int_attribute wanted_dep "supgroup_size" 7;

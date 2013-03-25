@@ -1,4 +1,4 @@
-VERSION = 2.11.0
+VERSION = 2.12.0
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -71,4 +71,6 @@ infos:
 	@echo "WARNING              -> " $(WARNING)
 	@echo "MESSAGE              -> " $(MESSAGE)
 	@echo "INFO                 -> " $(INFO)
+	@echo ""
+	@echo "DATA_DIR             -> " $(DATA_DIR)
 
