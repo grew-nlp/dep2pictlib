@@ -1,8 +1,10 @@
 %{
 (** Parseur de fichier au format .dep *)
-open Dep2pict_types
-open Dep2pict_utils
-open Dep2pict_global
+  open Printf
+
+  open Dep2pict_types
+  open Dep2pict_utils
+  open Dep2pict_global
 %}
 
 %token EQUAL
@@ -178,7 +180,12 @@ group:
 
 interval:
         | v1 = VALUE DDOT v2 = VALUE      { (v1,v2) }
-
+        | v = VALUE 
+          { match Str.split (Str.regexp "\\.\\.") v with
+            | [v1; v2] -> (v1,v2)
+            | _ -> raise (Syntax_error (sprintf "Illegal words specification \"%s\"" v))
+          }
+              
 group_properties:                                                                                                                               
         | WORDS_ATT EQUAL inter = delimited(LEFT_CROC,interval,RIGHT_CROC)                      
           { 

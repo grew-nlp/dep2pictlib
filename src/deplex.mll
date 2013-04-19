@@ -9,7 +9,7 @@ open Dep2pict_global
 
 let integer = ['1'-'9']*['0'-'9']+
 let float_ = ['1'-'9']*['0'-'9']+'.'['0'-'9']*
-let value = [^'\t''\n'' '';''\"''=''{''}''['']''.']+
+let value = [^'\t''\n'' '';''\"''=''{''}''['']']+
 let word = [^'\t''\n''>''"''{''}']+
 
 rule string_lex target = parse

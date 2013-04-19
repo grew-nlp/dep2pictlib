@@ -1,8 +1,8 @@
-VERSION = 2.12.0
+VERSION = 2.13.0
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
-DOC_DIR = @docdir@libdep2pict/
+DOC_DIR = @prefix@@docdir@libdep2pict/
 
 BYTE_FLAGS = -g -dtypes
 OPT_FLAGS =

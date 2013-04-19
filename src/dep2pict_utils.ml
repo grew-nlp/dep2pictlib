@@ -79,7 +79,7 @@ exception Cant_parse of ((int*string) list)
 exception Cant_find_index of string
 exception Id_already_in_use of string
 exception Loop_in_dependencies of string
-		
+exception Syntax_error of string		
 		
 		
 		

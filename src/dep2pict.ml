@@ -106,7 +106,7 @@ module Dep2pict = struct
         | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
       ) lines;
     Printf.bprintf buff "}\n";
-    Buffer.contents buff 
+    Buffer.contents buff
 
   (* ----------------------------------------------------------------------------- *)
   let svg_escape text = 
@@ -1719,7 +1719,7 @@ module Dep2pict = struct
     bprintf buff "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n";
     bprintf buff "\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n";
     bprintf buff "<!-- Created with dep2pict %s -->\n" version;
-    bprintf buff "<?xml-stylesheet type=\"text/css\" href=\"style.css\" ?>\n";
+    (* bprintf buff "<?xml-stylesheet type=\"text/css\" href=\"style.css\" ?>\n"; *)
     bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" onload=\"init(evt)\" width=\"%s\" height=\"%s\">\n"
       (transform_float(width*.scale)) (transform_float(height*.scale +. 2.));
     
