@@ -41,13 +41,11 @@ module Dep2pict = struct
       | _ -> sprintf "label=\"%s\"" conll_label
 
   (* ----------------------------------------------------------------------------- *)
-  let parse_feat s = match Str.split (Str.regexp "=") s with [f;v] -> (f,v) | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
+  let parse_feat s = match Str.split (Str.regexp "=") s with [f;v] -> (f,v) | _ ->
+    raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
-  let from_conll ?(features="") ?(eps_ref=false) input_file = 
-
+  let from_conll_lines ?(features="") ?(eps_ref=false) lines = 
     let feat_test char = String.contains features 'A' || String.contains features char in
-
-    let lines = Dep2pict_utils.read_lines input_file in
     let buff = Buffer.create 32 in
     Printf.bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
 
@@ -87,7 +85,7 @@ module Dep2pict = struct
             (if phon = "\"" then "\\\"" else phon)
             subword
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
-        | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+        | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
           
       ) lines;
     Printf.bprintf buff "}\n";
@@ -103,10 +101,17 @@ module Dep2pict = struct
               then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
             ) gov_labs;
           if eps_ref && gov_ref <> "_" then bprintf buff "  N_%s -> N_%s { style=dot; bottom; color=grey }\n" gov_ref num
-        | _ -> Log.fcritical "Cannot not parse CONLL line '%s'" line
+        | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
       ) lines;
     Printf.bprintf buff "}\n";
+
     Buffer.contents buff
+
+  (* ----------------------------------------------------------------------------- *)
+
+  let from_conll_file ?(features="") ?(eps_ref=false) input_file = 
+    let lines = Dep2pict_utils.read_lines input_file in
+    from_conll_lines ~features ~eps_ref lines
 
   (* ----------------------------------------------------------------------------- *)
   let svg_escape text = 
@@ -1845,12 +1850,23 @@ module Dep2pict = struct
         svg
       )	
 
+  let fromConllStringToSvgString input =
+    let lines = Str.split (Str.regexp "\n") input in
+    handle 
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = from_conll_lines lines in 
+        let graph = proceed dep_string in
+        let (svg,width,height) = graph_to_svg graph in
+        svg
+      )	
+
   let fromConllFileToSvgFile ?(debug=false) ?(features="") ?(eps_ref=false) input output =
     handle 
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = from_conll ~features ~eps_ref input in 
+        let dep_string = from_conll_file ~features ~eps_ref input in 
         let graph = proceed dep_string in
         let (svg,width,height) = graph_to_svg graph in
         let out = open_out output in
