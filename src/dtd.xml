@@ -1,6 +1,8 @@
 <!ELEMENT SENTENCE (D*)>
 <!ATTLIST SENTENCE
-	comment CDATA #IMPLIED
+    comment CDATA #IMPLIED
+    id CDATA #IMPLIED
+    status CDATA #IMPLIED
     original CDATA #REQUIRED
     category CDATA #IMPLIED>
 <!ELEMENT D (T+, G*, R*)>
