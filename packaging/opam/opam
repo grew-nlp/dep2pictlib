@@ -2,7 +2,7 @@ opam-version: "1"
 maintainer: "Bruno.Guillaume@loria.fr"
 build: [
   ["./configure" "--prefix" prefix]
-  ["make" "opt"]
+  ["make" "all"]
   ["make" "install"]
 ]
 depends: ["ANSITerminal" "libcaml-log" "cairo1" "menhir" "xml-light"]
