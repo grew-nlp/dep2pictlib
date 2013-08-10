@@ -1804,11 +1804,15 @@ module Dep2pict = struct
         svg
       )	
 
-  let fromXmlStringToSvgFile input output n = 
+  let fromXmlStringToSvgFile ?scale input output n = 
     handle 
       (fun () ->
         Dep2pict_global.reinit ();
-        let graph = Dep2pict_Xml_Parser.parse input n in
+        let pre_graph = Dep2pict_Xml_Parser.parse input n in
+        let graph = 
+          match scale with
+            | None -> pre_graph 
+            | Some s -> { pre_graph with scale = s } in
         nodes_placement graph;
         let (svg,width,height) = graph_to_svg graph in
         let out = open_out output in
@@ -1896,9 +1900,9 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height)
 
-  let fromXmlStringToPng input output n =
+  let fromXmlStringToPng ?scale input output n =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromXmlStringToSvgFile input tmp_name n in
+    let (width,height) = fromXmlStringToSvgFile ?scale input tmp_name n in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -1936,9 +1940,9 @@ module Dep2pict = struct
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromXmlStringToPdf input output n =
+  let fromXmlStringToPdf ?scale input output n =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromXmlStringToSvgFile input tmp_name n in
+    let (width,height) = fromXmlStringToSvgFile ?scale input tmp_name n in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
