@@ -30,7 +30,15 @@
     id CDATA #REQUIRED
     start CDATA #REQUIRED
     end CDATA #REQUIRED
-    label CDATA #IMPLIED  
+    num CDATA #IMPLIED
+    noun_type CDATA #IMPLIED
+    pro_type CDATA #IMPLIED
+    pers CDATA #IMPLIED
+    gen CDATA #IMPLIED
+    tense CDATA #IMPLIED
+    mood CDATA #IMPLIED
+    label CDATA #IMPLIED
+    lemma CDATA #IMPLIED
     forecolor CDATA #IMPLIED
     subcolor CDATA #IMPLIED
     italic (true|false) "false"
