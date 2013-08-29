@@ -32,7 +32,7 @@
 
 [GROUPS] {
  pays { 
-  words=[zip ..ville];
+  words=[zip..ville];
   background=#AEAEAE;
   subword="In#France";
  }

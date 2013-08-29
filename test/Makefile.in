@@ -3,7 +3,7 @@ all: test
 include ../config/Makefile
 
 test:
-	ocamlopt -I +threads str.cmxa unix.cmxa threads.cmxa $(XML_LIGHT_OPT) -I ../lib/ $(CAIRO_OPT) dep2pict.cmxa test.ml
+	ocamlopt -I +threads str.cmxa unix.cmxa threads.cmxa $(ANSITERMINAL_OPT) $(LOG_OPT) $(XML_LIGHT_OPT) -I ../lib/ $(CAIRO_OPT) dep2pict.cmxa test.ml
 	./a.out
 
 byte:

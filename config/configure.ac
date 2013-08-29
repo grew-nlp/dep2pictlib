@@ -2,7 +2,7 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.63])
-AC_INIT(libdep2pict, 2.0, paul.masson@inria.fr)
+AC_INIT(libcaml-dep2pict, 2.15, bruno.guillaume@inria.fr)
 
 AC_ARG_ENABLE(
 	[config],
@@ -74,7 +74,7 @@ if test "$config" = yes ; then
 	AC_LIB_CHECKING(ANSITerminal,ANSITerminal,ANSITerminal,ANSITerminal,ANSITerminal,"",true)
 	AC_SUBST(ANSITERMINAL_INCLUDE,$LIB_INCLUDE)
 	
-	AC_LIB_CHECKING(Cairo,cairo,cairo,cairo,Cairo,"",true)
+	AC_LIB_CHECKING(Cairo,cairo2,cairo2,cairo2,Cairo,"",true)
 	AC_SUBST(CAIRO_INCLUDE,$LIB_INCLUDE)
 	
 	AC_LIB_CHECKING(Log,log,log,log,Log,"",true)
@@ -135,5 +135,3 @@ echo "Some information"
 echo ""
 cd config && make infos
 echo ""
-
-

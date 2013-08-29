@@ -1,4 +1,4 @@
-VERSION = 2.14.0
+VERSION = 2.15.0
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -20,8 +20,8 @@ LOG_BYTE = $(LOG_DIR) log.cma
 LOG_OPT = $(LOG_DIR) log.cmxa
 
 CAIRO_DIR = @CAIRO_INCLUDE@
-CAIRO_BYTE = $(CAIRO_DIR) cairo.cma
-CAIRO_OPT = $(CAIRO_DIR) cairo.cmxa
+CAIRO_BYTE = $(CAIRO_DIR) cairo2.cma
+CAIRO_OPT = $(CAIRO_DIR) cairo2.cmxa
 
 OCAMLC = @OCAMLC@
 OCAMLOPT = @OCAMLOPT@
