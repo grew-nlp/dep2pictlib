@@ -25,6 +25,10 @@ let readFile path =
 
 let read_lines file =
   let ch = open_in file in
+  
+  (* if the input file contains an UTF-8 byte order mark (EF BB BF), skip 3 bytes, else get back to 0 *)
+  (match input_byte ch with 239 -> seek_in ch 3 | _ -> seek_in ch 0);
+
   let res = ref [] in
   try
     while true do

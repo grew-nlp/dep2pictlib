@@ -1879,6 +1879,11 @@ module Dep2pict = struct
         (width,height)
       )	
 
+  let fromConllFileToDep ?(features="") ?(eps_ref=false) input output = 
+    let dep_string = from_conll_file ~features ~eps_ref input in
+    let out = open_out output in
+    output_string out dep_string;
+    close_out out
 
   (*******************************************)
   (** TO PNG                                 *)
