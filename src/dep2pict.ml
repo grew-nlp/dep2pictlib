@@ -60,16 +60,10 @@ module Dep2pict = struct
           (* is the word semantically void -> red; epsilon -> blue *)
           let color =
             try
-              let sem = List.assoc "sem" fs in
-              if sem = "void"
+              if List.assoc "void" fs = "y"
               then Some "red"
-              else Log.fcritical "Unknow value '%s' for feature 'sem'" sem
-            with Not_found ->
-              if num.[0] >= 'a' && num.[0] <= 'z'
-              then Some "blue"
-              else None in
-
-          (* let void_sem = try List.assoc "sem" fs = "void" with Not_found -> false in *)
+              else None
+            with Not_found -> None in
           
           let b = Buffer.create 32 in
           bprintf b "%s" pos;
