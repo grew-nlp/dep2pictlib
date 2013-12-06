@@ -190,6 +190,7 @@ module Dep2pict_Xml_Parser = struct
 		  weto_node = fst second_node;
 		  wecolor = try_get_str_attribute child "color" "black";
 		  weforecolor = try_get_str_attribute child "forecolor" "black";
+		  webgcolor = try_get_str_attribute child "bgcolor" "transparent";
 		  westyle = try_get_str_attribute child "style" "solid";
 		  weindex = Edges.cardinal !graph.edges;
 		  welevel = 0.;
@@ -216,11 +217,12 @@ module Dep2pict_Xml_Parser = struct
                 if !graph.gr_graph
                 then (
 		  let edge = {
-  gedge_id = "Unset";
+                    gedge_id = "Unset";
 		    gefrom_node = fst first_node;
 		    geto_node = fst second_node;
 		    gecolor = try_get_str_attribute child "color" "black";
 		    geforecolor = try_get_str_attribute child "forecolor" "black";
+		    gebgcolor = try_get_str_attribute child "bgcolor" "transparent";
 		    gestyle = try_get_str_attribute child "style" "solid";
 		    geindex = Edges.cardinal !graph.edges;
 		    gelevel = 0.;

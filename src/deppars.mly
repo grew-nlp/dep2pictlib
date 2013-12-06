@@ -22,6 +22,7 @@
 %token ARROW
 %token LABEL
 %token COLOR
+%token BGCOLOR
 %token STYLE
 %token EOF
 %token GRAPH
@@ -58,13 +59,21 @@
 %token SCALE
 %token LEFT
 %token RIGHT
-%token LEFT2
-%token RIGHT2
 %token <string> INT
 %token <string> QUOTED_STRING
 
 %start <Dep2pict_types.graph> main
 %%
+
+%public separated_list_final_opt(separator,X):
+|                                                               { [] }
+|   x=X                                                         { [x] }
+|   x=X; separator; xs=separated_list_final_opt(separator,X)    { x :: xs }
+
+%public separated_nonempty_list_final_opt(separator,X):
+|   x=X                                                                  { [x] }
+|   x=X; separator                                                       { [x] }
+|   x=X; separator; xs=separated_nonempty_list_final_opt(separator,X)    { x :: xs }
 
 main: 
         | graph_gr words option(groups) edges EOF   { !Dep2pict_global.graph }
@@ -76,10 +85,10 @@ main:
 /*============================================================================*/
 
 graph_gr: 
-        | GR_GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET)       { !Dep2pict_global.graph.gr_graph <- true; }
+        | GR_GRAPH delimited(LEFT_BRACKET, separated_list_final_opt(SEMI, graph_properties), RIGHT_BRACKET)       { !Dep2pict_global.graph.gr_graph <- true; }
         
 graph:
-        | GRAPH delimited(LEFT_BRACKET, separated_list(SEMI, option(graph_properties)), RIGHT_BRACKET)          { !Dep2pict_global.graph.gr_graph <- false;}
+        | GRAPH delimited(LEFT_BRACKET, separated_list_final_opt(SEMI, graph_properties), RIGHT_BRACKET)          { !Dep2pict_global.graph.gr_graph <- false;}
 
 
 /*==================================================*/
@@ -144,7 +153,7 @@ groups:
 
 
 group:
-        | id = VALUE delimited(LEFT_BRACKET, separated_list(SEMI,option(group_properties)), RIGHT_BRACKET)
+        | id = VALUE delimited(LEFT_BRACKET, separated_list_final_opt(SEMI, group_properties), RIGHT_BRACKET)
           { 
             !Dep2pict_global.group.gindex <- !Dep2pict_global.index;
             begin 
@@ -192,7 +201,7 @@ group_properties:
             if (!Dep2pict_global.graph.gr_graph) 
             then
               begin
-                let f = fst inter and t = snd inter in
+                let (f,t) = inter in
                 let fi =
                   try fst (StringMap.find f !Dep2pict_global.i);
                   with Not_found -> raise (Cant_find_index f) in
@@ -234,7 +243,8 @@ words:
 
 
 word:
-        | id = VALUE delimited(LEFT_BRACKET, separated_list(SEMI, option(word_properties)), RIGHT_BRACKET)
+        | id = VALUE delimited(LEFT_BRACKET, separated_list_final_opt(SEMI, word_properties), RIGHT_BRACKET)
+
           { 
             !Dep2pict_global.word.windex <- !Dep2pict_global.index;
             begin 
@@ -303,7 +313,7 @@ edges:
 
 
 edge:
-        | n1 = VALUE ARROW n2 = VALUE delimited(LEFT_BRACKET, separated_list(SEMI, option(edge_properties)), RIGHT_BRACKET)
+        | n1 = VALUE ARROW n2 = VALUE delimited(LEFT_BRACKET, separated_list_final_opt(SEMI, edge_properties), RIGHT_BRACKET)
           {
             let first_node =
               try StringMap.find n1 !Dep2pict_global.i;
@@ -321,6 +331,7 @@ edge:
                 !Dep2pict_global.wedge.weto_node <- fst second_node;
                 !Dep2pict_global.wedge.wecolor <- !Dep2pict_global.tr.tr_color;
                 !Dep2pict_global.wedge.weforecolor <- !Dep2pict_global.tr.tr_forecolor;
+                !Dep2pict_global.wedge.webgcolor <- !Dep2pict_global.tr.tr_bgcolor;
                 !Dep2pict_global.wedge.welabel_align <- !Dep2pict_global.tr.tr_align;
                 !Dep2pict_global.wedge.welabel <- !Dep2pict_global.tr.tr_label;
                 !Dep2pict_global.wedge.wetop <- !Dep2pict_global.tr.tr_top;
@@ -339,6 +350,7 @@ edge:
                   weto_node = (-1);
                   wecolor = "black";
                   weforecolor = "black";
+	          webgcolor = "transparent";
                   westyle="solid";
                   weindex = Edges.cardinal !Dep2pict_global.graph.edges;
                   welevel = 0.;
@@ -362,6 +374,7 @@ edge:
                   tr_label= "";
                   tr_forecolor= "black";
                   tr_color= "black";
+                  tr_bgcolor= "transparent";
                   tr_style= "solid";
                   tr_top= true;
                   tr_label_offset_pos= 0.;
@@ -379,6 +392,7 @@ edge:
                   !Dep2pict_global.gedge.geto_node <- fst second_node;
                   !Dep2pict_global.gedge.gecolor <- !Dep2pict_global.tr.tr_color;
                   !Dep2pict_global.gedge.geforecolor <- !Dep2pict_global.tr.tr_forecolor;
+                  !Dep2pict_global.gedge.gebgcolor <- !Dep2pict_global.tr.tr_bgcolor;
                   !Dep2pict_global.gedge.gelabel_align <- !Dep2pict_global.tr.tr_align;
                   !Dep2pict_global.gedge.gelabel <- !Dep2pict_global.tr.tr_label;
                   !Dep2pict_global.gedge.gestyle <- !Dep2pict_global.tr.tr_style;
@@ -396,6 +410,7 @@ edge:
                     geto_node = (-1);
                     gecolor = "black";
                     geforecolor = "black";
+	            gebgcolor = "transparent";
                     geindex = Edges.cardinal !Dep2pict_global.graph.edges;
                     gestyle="solid";
                     gelevel = 0.;
@@ -419,6 +434,7 @@ edge:
                     tr_label= "";
                     tr_forecolor= "black";
                     tr_color= "black";
+                    tr_bgcolor= "transparent";
                     tr_style= "solid";
                     tr_top= true;
                     tr_label_offset_pos= 0.;
@@ -430,10 +446,8 @@ edge:
 
 edge_properties:
         | ALIGN EQUAL LEFT                                 { !Dep2pict_global.tr.tr_align <- 2  }
-        | ALIGN EQUAL LEFT2                                { !Dep2pict_global.tr.tr_align <- 2  }
         
         | ALIGN EQUAL RIGHT                                { !Dep2pict_global.tr.tr_align <- 1  }
-        | ALIGN EQUAL RIGHT2                               { !Dep2pict_global.tr.tr_align <- 1  }
         
         | LABEL EQUAL s = QUOTED_STRING                    { !Dep2pict_global.tr.tr_label <- s }
         
@@ -442,6 +456,9 @@ edge_properties:
         
         | COLOR EQUAL v = VALUE                            { !Dep2pict_global.tr.tr_color <- v }
         | COLOR EQUAL v = QUOTED_STRING                    { !Dep2pict_global.tr.tr_color <- v }
+        
+        | BGCOLOR EQUAL v = VALUE                          { !Dep2pict_global.tr.tr_bgcolor <- v }
+        | BGCOLOR EQUAL v = QUOTED_STRING                  { !Dep2pict_global.tr.tr_bgcolor <- v }
         
         | STYLE EQUAL v = VALUE                            { !Dep2pict_global.tr.tr_style <- v }
         | STYLE EQUAL v = QUOTED_STRING                    { !Dep2pict_global.tr.tr_style <- v }
