@@ -46,6 +46,7 @@ module Dep2pict = struct
     match Str.bounded_split (Str.regexp ":") conll_label 2 with
       | ["S"; lab] -> sprintf "label=\"%s\"; color=red; forecolor=red" lab
       | ["D"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
+      | ["I"; lab] -> sprintf "label=\"%s\"; color=lightgrey; forecolor=lightgrey" lab
       | _ -> sprintf "label=\"%s\"" conll_label
 
   (* ----------------------------------------------------------------------------- *)
@@ -63,6 +64,7 @@ module Dep2pict = struct
     bprintf buff "[WORDS] {\n";
     List.iter
       (fun line -> match Str.split (Str.regexp "\t") line with
+        | [] -> ()
         | [ num; phon; lem; pos; _; morph; _; _; _; _ ] ->
           let fs = match morph with
             | "_" -> []
@@ -75,7 +77,7 @@ module Dep2pict = struct
               then Some "red"
               else None
             with Not_found -> None in
-          
+
           let b = Buffer.create 32 in
           bprintf b "%s" pos;
           if feat_test 'l' then bprintf b "#%s" (if lem = "\"" then "\\\"" else lem);
@@ -98,14 +100,19 @@ module Dep2pict = struct
     bprintf buff "[EDGES] {\n";
     List.iter 
       (fun line -> match Str.split (Str.regexp "\t") line with
+        | [] -> ()
         | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
-          let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
-          List.iter
-            (fun (gov, dep_lab) -> 
-              if gov <> "0" 
-              then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
-            ) gov_labs;
-          if eps_ref && gov_ref <> "_" then bprintf buff "  N_%s -> N_%s { style=dot; bottom; color=grey }\n" gov_ref num
+          begin
+            try
+              let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
+              List.iter
+                (fun (gov, dep_lab) -> 
+                  if gov <> "0" 
+                  then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
+                ) gov_labs;
+              if eps_ref && gov_ref <> "_" then bprintf buff "  N_%s -> N_%s { style=dot; bottom; color=grey }\n" gov_ref num
+            with Invalid_argument "List.combine" -> raise (Conll_format (sprintf "diff numbers of governors dans labels in line '%s'" line))
+          end
         | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
       ) lines;
     bprintf buff "}\n";
@@ -293,7 +300,7 @@ module Dep2pict = struct
       nodes_placement graph;
       graph
     with 
-      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict : Can't parse dep file")])      
+      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])      
       | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
 
   (* ----------------------------------------------------------------------------- *)     
