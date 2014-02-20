@@ -1,7 +1,7 @@
 open Printf
 open Log
 open Sys
-(** 
+(**
     Module principal de la librairie
 *)
 
@@ -31,13 +31,13 @@ module Dep2pict = struct
   exception Conll_format of string
 
   (* the code to add in svg item to react "on mouse over" when svg is produced with debug option *)
-  let omo () = 
-    if !Dep2pict_global.debug 
+  let omo () =
+    if !Dep2pict_global.debug
     then "onmouseover=\"evt.target.setAttribute('opacity', '0.5');\" onmouseout=\"evt.target.setAttribute('opacity','1)');\""
     else ""
 
   let title id =
-    if !Dep2pict_global.debug 
+    if !Dep2pict_global.debug
     then sprintf "<title>%s</title>" id
     else ""
 
@@ -51,13 +51,12 @@ module Dep2pict = struct
 
   (* ----------------------------------------------------------------------------- *)
   let parse_feat s =
-    match Str.split (Str.regexp "=") s with 
-      | [f;v] -> (f,v) 
+    match Str.split (Str.regexp "=") s with
+      | [f;v] -> (f,v)
       | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
   (* ----------------------------------------------------------------------------- *)
-  let from_conll_lines ?(features="") ?(eps_ref=false) lines = 
-    let feat_test char = String.contains features 'A' || String.contains features char in
+  let from_conll_lines ?(infos=[]) lines =
     let buff = Buffer.create 32 in
     bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
 
@@ -65,12 +64,12 @@ module Dep2pict = struct
     List.iter
       (fun line -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
-        | [ num; phon; lem; pos; _; morph; _; _; _; _ ] ->
+        | [ num; phon; lem; pos; lpos; morph; _; _; _; _ ] ->
           let fs = match morph with
             | "_" -> []
             | s -> List.map parse_feat (Str.split (Str.regexp "|") s) in
-          
-          (* is the word semantically void -> red; epsilon -> blue *)
+
+          (* is the word semantically void -> red *)
           let color =
             try
               if List.assoc "void" fs = "y"
@@ -79,26 +78,28 @@ module Dep2pict = struct
             with Not_found -> None in
 
           let b = Buffer.create 32 in
-          bprintf b "%s" pos;
-          if feat_test 'l' then bprintf b "#%s" (if lem = "\"" then "\\\"" else lem);
-          List.iter 
-            (fun (fn, fv) ->
-              if fn<>"sem" && feat_test fn.[0] then bprintf b "#%s=%s" fn fv
-            ) fs;
+            List.iter
+              (function
+                | "lemma" -> bprintf b "#%s" (if lem = "\"" then "\\\"" else lem)
+                | "pos" -> bprintf b "#%s" pos
+                | "lpos" ->  bprintf b "#%s" lpos
+                | "all" -> List.iter (fun (x,y) -> bprintf b "#%s=%s" x y) fs
+                | feat_name -> try bprintf b "#%s=%s" feat_name (List.assoc feat_name fs) with Not_found -> ()
+              ) infos;
           let subword = Buffer.contents b in
 
-          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n" 
+          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
             num
             (if phon = "\"" then "\\\"" else phon)
             subword
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
         | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
-          
+
       ) lines;
     bprintf buff "}\n";
 
     bprintf buff "[EDGES] {\n";
-    List.iter 
+    List.iter
       (fun line -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
         | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
@@ -106,11 +107,10 @@ module Dep2pict = struct
             try
               let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
               List.iter
-                (fun (gov, dep_lab) -> 
-                  if gov <> "0" 
+                (fun (gov, dep_lab) ->
+                  if gov <> "0"
                   then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
                 ) gov_labs;
-              if eps_ref && gov_ref <> "_" then bprintf buff "  N_%s -> N_%s { style=dot; bottom; color=grey }\n" gov_ref num
             with Invalid_argument "List.combine" -> raise (Conll_format (sprintf "diff numbers of governors dans labels in line '%s'" line))
           end
         | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
@@ -120,13 +120,13 @@ module Dep2pict = struct
     Buffer.contents buff
 
   (* ----------------------------------------------------------------------------- *)
-  let from_conll_file ?(features="") ?(eps_ref=false) input_file = 
+  let from_conll_file ?(infos=[]) input_file =
     let lines = Dep2pict_utils.read_lines input_file in
-    from_conll_lines ~features ~eps_ref lines
+    from_conll_lines ~infos lines
 
   (* ----------------------------------------------------------------------------- *)
-  let svg_escape text = 
-    Str.global_replace (Str.regexp "<") "&lt;" 
+  let svg_escape text =
+    Str.global_replace (Str.regexp "<") "&lt;"
       (Str.global_replace (Str.regexp ">") "&gt;"
          (Str.global_replace (Str.regexp "\"") "&quot;"
             (Str.global_replace (Str.regexp "&") "&amp;" text
@@ -136,11 +136,11 @@ module Dep2pict = struct
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
-    
+
   (* ----------------------------------------------------------------------------- *)
   let nodes_placement graph =
     let x_orig = ref (0.+.graph.margin_left) in
-    Nodes.iter 
+    Nodes.iter
       (fun n ->
         match n with
           | Word word ->
@@ -148,12 +148,12 @@ module Dep2pict = struct
             let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
             let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
             let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
-            List.iter 
+            List.iter
               (fun s ->
                 let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
                 max_width := max !max_width w;
               ) splitted;
-            List.iter 
+            List.iter
               (fun s ->
                 let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
                 (* printf "%s -> %f\n%!" s w; *)
@@ -166,7 +166,7 @@ module Dep2pict = struct
             then (
               word.wheight <- (float_of_int (List.length splitted) *. (h+.2.));
               word.wy <- -1.*.d+.1. +. (float_of_int (List.length splitted-1) *. (h+.2.));
-            ) 
+            )
             else (
               word.wheight <- h;
               word.wy <- -1.*.d+.1.;
@@ -179,9 +179,9 @@ module Dep2pict = struct
             x_orig := !x_orig +. graph.word_spacing +. word.wwidth;
           | Group g -> ()
       ) graph.nodes
-      
+
   (* ----------------------------------------------------------------------------- *)
-  let get_dimension graph = 
+  let get_dimension graph =
     let max_width = ref (0.+.graph.margin_left) in
     let max_height = ref 0. in
     let max_height2 = ref 0. in
@@ -199,9 +199,9 @@ module Dep2pict = struct
             let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
             max_height := max !max_height (float_of_int (List.length splitted) *. (h+.2.));
             trans_y := max !trans_y h;
-            
+
             let top = (float_of_int (List.length splitted) *. (h+.2.)) in
-            
+
             if word.subword <> ""
             then (
               let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
@@ -210,7 +210,7 @@ module Dep2pict = struct
               let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
               max_height := max !max_height (top +. hght +. d);
             )
-          | Group g -> 
+          | Group g ->
             max_width := max !max_width (g.gx+.g.gwidth+.20.);
             if g.gx < 0.
             then (
@@ -228,7 +228,7 @@ module Dep2pict = struct
       ) graph.nodes;
 
     max_height := !max_height +. !max_height2;
-    
+
     let max_level = ref (-1.) in
     let edge_label = ref "" in
     let y_max = ref 0. in
@@ -236,7 +236,7 @@ module Dep2pict = struct
       (fun e ->
         match e with
           | Group_edge e -> ()
-          | Word_edge e -> 
+          | Word_edge e ->
             if e.wetop
             then (
               let old = !max_level in
@@ -248,7 +248,7 @@ module Dep2pict = struct
               )
             )
       ) graph.edges;
-    
+
     if !max_level > 0.
     then (
       let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
@@ -259,11 +259,11 @@ module Dep2pict = struct
     let max_level = ref (-1.) in
     let edge_label = ref "" in
     let y_max = ref 0. in
-    Edges.iter 
+    Edges.iter
       (fun e ->
         match e with
-          | Word_edge e -> ()                                     
-          | Group_edge e -> 
+          | Word_edge e -> ()
+          | Group_edge e ->
             let old = !max_level in
             max_level := max !max_level e.gelevel;
             if (old != !max_level) then (
@@ -279,19 +279,19 @@ module Dep2pict = struct
     );
 
     max_width := !max_width -. graph.word_spacing +. graph.margin_right;
-    
+
     max_height := !max_height +. !first_level_top_to_add;
     trans_y := !trans_y +. !first_level_top_to_add;
-    
+
     (
       !max_height +. graph.margin_top +. graph.margin_bottom,
       !max_width+.2.,
       !trans_y +. graph.margin_top,
       !trans_x
     )
-      
+
   (* ----------------------------------------------------------------------------- *)
-  let proceed dep_string = 
+  let proceed dep_string =
     try
       Dep2pict_global.reinit();
       first_level_top_to_add := 0.;
@@ -299,33 +299,33 @@ module Dep2pict = struct
       let graph = Deppars.main Deplex.main lexbuf in
       nodes_placement graph;
       graph
-    with 
-      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])      
+    with
+      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
       | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
 
-  (* ----------------------------------------------------------------------------- *)     
-  let nodes_to_svg graph = 
+  (* ----------------------------------------------------------------------------- *)
+  let nodes_to_svg graph =
     let buff = Buffer.create 32 in
     Nodes.iter
       (fun n -> match n with
-        | Group g -> 
+        | Group g ->
           let local_nodes = Nodes.filter (fun n -> match n with Word n -> List.mem n.windex g.gnodes | _ -> false) graph.nodes in
-          let max_height = ref 0. in 
+          let max_height = ref 0. in
           let top = ref 0. in
-          Nodes.iter 
+          Nodes.iter
             (fun n -> match n with
               | Word word ->
                 let (_,h2,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
                 let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
                 if (word.subword <> "")
-                then ( 
+                then (
                   let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
                   let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
                   top := max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
                   max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
-                ) 
+                )
                 else
-                  ( 
+                  (
                     max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.);
                   )
               | _ -> failwith "Error"
@@ -339,32 +339,32 @@ module Dep2pict = struct
           g.gx <- fst_pt_x;
           g.gy <- fst_pt_y +.4.;
           g.gwidth <- fth_pt_x -. fst_pt_x;
-          if (g.gsubword<>"" || g.gsupword<>"") 
+          if (g.gsubword<>"" || g.gsupword<>"")
           then (
             let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
             let splitted = Str.split (Str.regexp "#") (svg_escape g.gsubword) in
-            let h99 = float_of_int (List.length splitted) *. (h+.2.)  in
-            
-            let (hsup,x1,y1,x2,y2) = 
+            let h99 = float_of_int (List.length splitted) *. (h+.2.) in
+
+            let (hsup,x1,y1,x2,y2) =
               if (g.gsupword<>"" && graph.supgroup_size<>0)
               then (
                 let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
                 let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
-                let h = float_of_int (List.length splitted) *. (h+.2.)  in
+                let h = float_of_int (List.length splitted) *. (h+.2.) in
                 (h , fth_pt_x , snd_pt_y , fst_pt_x , snd_pt_y)
-              ) 
+              )
               else (
                 (0., fth_pt_x , fst_pt_y+.2. , fth_pt_x , fst_pt_y+.2.)
               ) in
-            
-            let y = snd_pt_y -. hsup in                                   
+
+            let y = snd_pt_y -. hsup in
             first_level_top_to_add := max !first_level_top_to_add hsup;
-            
+
             if g.gsubword <> ""
             then (
               bprintf buff "<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s,%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n"
                 g.gbordercolor g.gbackground
-                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)) (* * *) 
+                (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)) (* * *)
                 (transform_float snd_pt_x) (transform_float (y+.2.)) (* | *)
                 (transform_float (snd_pt_x+.2.)) (transform_float y) (* / *)
                 (transform_float (thd_pt_x-.2.)) (transform_float y) (* - *)
@@ -382,7 +382,7 @@ module Dep2pict = struct
                 (transform_float (fth_pt_x-.2.)) (transform_float (fth_pt_y+.h99+.5.)) (* / *)
                 (transform_float (fst_pt_x+.2.)) (transform_float (fst_pt_y+.h99+.5.)) (* - *)
                 (transform_float fst_pt_x) (transform_float (fst_pt_y+.h99+.3.)); (* \ *)
-            ) 
+            )
             else (
               bprintf buff "<polyline stroke=\"%s\" fill=\"%s\" fill-opacity=\"1.0\" points=\"%s,%s,%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\"/>\n"
                 g.gbordercolor g.gbackground
@@ -408,7 +408,7 @@ module Dep2pict = struct
               let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
               (* BG: No identifier for supword text *)
               bprintf buff "<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
-                (transform_float (g.gx+.g.gwidth/.2.)) 
+                (transform_float (g.gx+.g.gwidth/.2.))
                 (transform_float (y+.h))
                 "black"
                 graph.supgroup_size
@@ -416,22 +416,22 @@ module Dep2pict = struct
                 (
                   let res = ref "" in
                   let splitted = Str.split (Str.regexp "#") (svg_escape g.gsupword) in
-                  if (List.length splitted > 1) 
+                  if (List.length splitted > 1)
                   then (
                     let i = ref 0 in
-                    List.iter 
+                    List.iter
                       (fun s ->
-                        if !i = 0 
+                        if !i = 0
                         then (res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n")
                         else (res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
                         incr i;
                       ) splitted;
-                  ) else 
+                  ) else
                     (res := (svg_escape g.gsupword));
                   !res
                 );
             );
-            
+
             (* BG: No identifier for this case *)
             bprintf buff "<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
               (transform_float (g.gx+.g.gwidth/.2.))
@@ -450,7 +450,7 @@ module Dep2pict = struct
                      else (res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
                      incr i;
                    ) splitted;
-               ) 
+               )
                else (res := (svg_escape g.gsubword));
                !res
               );
@@ -474,7 +474,7 @@ module Dep2pict = struct
 
     Nodes.iter
       (fun n -> match n with
-        | Word w -> 
+        | Word w ->
           let splitted = Str.split (Str.regexp "#") (svg_escape w.text) in
           let (ww,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
           let id = sprintf "word__%s" w.input_id in
@@ -528,7 +528,7 @@ module Dep2pict = struct
                    (fun s ->
                      let splitted2 = Str.split (Str.regexp ":C:") s in
                      let (s,color) =
-                       if (List.length splitted2 > 1) 
+                       if (List.length splitted2 > 1)
                        then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");)
                        else ((s,"")) in
                      if !i = 0
@@ -536,14 +536,14 @@ module Dep2pict = struct
                      else (res := !res^"  <tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n");
                      incr i;
                    ) splitted
-               ) 
+               )
                else (
                  let splitted2 = Str.split (Str.regexp ":C:") (svg_escape w.subword) in
                  let (s,color) =
                    if (List.length splitted2 > 1)
                    then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\""))
                    else ((svg_escape w.subword,"")) in
-                 res := !res^"  <tspan "^color^">"^s^"</tspan>\n";                  
+                 res := !res^"  <tspan "^color^">"^s^"</tspan>\n";
                );
                !res);
 
@@ -553,63 +553,63 @@ module Dep2pict = struct
       ) graph.nodes;
     Buffer.contents buff
 
-  (* ----------------------------------------------------------------------------- *)                     
-  let recalculate_index graph = 
+  (* ----------------------------------------------------------------------------- *)
+  let recalculate_index graph =
     Nodes.iter
       (fun n -> match n with
         | Word w -> w.windex_x <- truncate (w.wx +. (w.wwidth/.2.))
         | Group g -> g.gindex_x <- truncate (g.gx +. (g.gwidth/.2.))
       ) graph.nodes
-      
-  (* ----------------------------------------------------------------------------- *)                     
-  let words_edges_to_svg graph = 
+
+  (* ----------------------------------------------------------------------------- *)
+  let words_edges_to_svg graph =
     recalculate_index graph;
     let buff = Buffer.create 32 in
     Edges.iter
-      (fun e -> match e with 
-        | Word_edge e -> 
+      (fun e -> match e with
+        | Word_edge e ->
           (* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
           let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
           let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
           if (e.wefrom_node < e.weto_node)
           then (
             begin match nodeA with
-              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;     
+              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;
               | _ -> ()
             end;
             begin match nodeB with
-              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;       
+              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;
               | _ -> ()
             end;
-          ) 
+          )
           else (
             begin match nodeA with
-              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;       
+              | Word w -> w.wnb_edges_left_top <- w.wnb_edges_left_top + 1;
               | _ -> ()
             end;
             begin match nodeB with
-              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;     
+              | Word w -> w.wnb_edges_right_top <- w.wnb_edges_right_top + 1;
               | _ -> ()
             end;
           );
-          
+
           (* calcul du nombre d'arc en dessous du courant *)
           Edges.iter
-            (fun e2 -> match e2 with 
+            (fun e2 -> match e2 with
               | Word_edge e2 ->
-                if (e2.weindex != e.weindex) 
+                if (e2.weindex != e.weindex)
                 then (
-                  if (e.wefrom_node < e.weto_node) 
+                  if (e.wefrom_node < e.weto_node)
                   then ( (* premier arc -> *)
-                    if (e2.wefrom_node < e2.weto_node) 
+                    if (e2.wefrom_node < e2.weto_node)
                     then ( (* deuxieme arc -> *)
                       let _1 = e.wefrom_node
                       and _2 = e2.wefrom_node
                       and _3 = e2.weto_node
                       and _4 = e.weto_node in
                       if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
-                    ) 
-                    else 
+                    )
+                    else
                       if (e2.wefrom_node > e2.weto_node) then ( (* deuxieme arc <- *)
                         let _1 = e.wefrom_node
                         and _2 = e2.weto_node
@@ -617,7 +617,7 @@ module Dep2pict = struct
                         and _4 = e.weto_node in
                         if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
                       )
-                  ) 
+                  )
                   else
                     if (e.wefrom_node > e.weto_node)
                     then ( (* premier arc <- *)
@@ -628,8 +628,8 @@ module Dep2pict = struct
                         and _3 = e2.weto_node
                         and _4 = e.wefrom_node in
                         if (_1<=_2 && _3<=_4) then e.welevel <- max e.welevel (e2.welevel+.1.)
-                      ) 
-                      else if (e2.wefrom_node > e2.weto_node) 
+                      )
+                      else if (e2.wefrom_node > e2.weto_node)
                       then ( (* deuxieme arc <- *)
                         let _1 = e.weto_node
                         and _2 = e2.weto_node
@@ -640,7 +640,7 @@ module Dep2pict = struct
                   if (e.welevel < 1.) then (e.welevel <- 1.);
                 );
               | _ -> ()
-            ) 
+            )
             (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
         (* printf "from : %d; to : %d; level : %d<br/>%!" e.wefrom_node e.weto_node e.welevel;*)
 
@@ -648,15 +648,15 @@ module Dep2pict = struct
       ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
     let compare_edges a b = match a,b with
-      | Word_edge w1, Word_edge w2 -> 
+      | Word_edge w1, Word_edge w2 ->
         let x = abs (w1.wefrom_node-w1.weto_node)
         and y = abs (w2.wefrom_node-w2.weto_node) in
-        if (x!=y) 
+        if (x!=y)
         then (compare x y)
-        else 
+        else
           if (w1.wefrom_node != w2.wefrom_node)
           then (compare w1.wefrom_node w2.wefrom_node)
-          else 
+          else
             if (w1.weto_node != w2.weto_node)
             then (compare w1.weto_node w2.weto_node)
             else 1
@@ -668,11 +668,11 @@ module Dep2pict = struct
       (fun e -> match e with
         | Word_edge e ->
           let level = ref 0 in
-          Edges.iter 
-            (fun e2 -> match e2 with 
+          Edges.iter
+            (fun e2 -> match e2 with
               | Word_edge e2 ->
                 if (e2.weindex != e.weindex)
-                then ( 
+                then (
                   (* calcul des niveaux pour les arcs croisés *)
                   let a = e2.wefrom_node
                   and b = e2.weto_node in
@@ -682,29 +682,29 @@ module Dep2pict = struct
                   then ( (* premier arc -> *)
                     if (a > c && a < d && (b > d || b < c) && (truncate (e.welevel*.10.)) = (truncate (e2.welevel*.10.)))
                     then (e.welevel <- e2.welevel +.1.; incr level)
-                    else 
+                    else
                       if (b > c && b < d && (a > d || a < c) && (truncate (e.welevel*.10.)) = (truncate (e2.welevel*.10.)))
                       then (e.welevel <- e2.welevel +.1.; incr level)
-                  ) 
+                  )
                   else ( (* premier arc <- *)
                     if (a < c && a > d && (b < d || b > c) && (truncate (e.welevel*.10.)) = (truncate (e2.welevel*.10.)))
                     then (e.welevel <- e2.welevel +.1.; incr level)
-                    else 
+                    else
                       if (b < c && b > d && (a < d || a > c) && (truncate (e.welevel*.10.)) = (truncate (e2.welevel*.10.)))
                       then (e.welevel <- e2.welevel +.1.; incr level)
                   );
                 );
               | _ -> ()
-            ) 
-            (Edges.filter (fun ee -> match ee with Word_edge eee -> eee.wetop && (compare_edges (Word_edge eee) (Word_edge e) = -1)  | _ -> false) graph.edges);
+            )
+            (Edges.filter (fun ee -> match ee with Word_edge eee -> eee.wetop && (compare_edges (Word_edge eee) (Word_edge e) = -1) | _ -> false) graph.edges);
 
           (*                                      printf "from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
           if (!level > 0)
           then (
-            let to_re_evaluate () = 
+            let to_re_evaluate () =
               Edges.filter
                 (fun ex -> match ex with
-                  | Word_edge e3 -> 
+                  | Word_edge e3 ->
                     (* l'arc est en dessous de l'arc testé *)
                     if (e3.wetop && e3.weindex != e.weindex && e3.welevel >= e.welevel)
                     then (
@@ -720,9 +720,9 @@ module Dep2pict = struct
                         let one = first <= second && second <= third && third <= fourth in
                         let two = second <= first && first <= third && third <= fourth in
                         one || two && (truncate e.welevel) <= (truncate e3.welevel)
-                      ) 
+                      )
                       else ( (* l'arc est au dessus de l'arc testé *)
-                        let first = min e3.wefrom_node e3.weto_node 
+                        let first = min e3.wefrom_node e3.weto_node
                         and second = min e.wefrom_node e.weto_node
                         and third = max e3.wefrom_node e3.weto_node
                         and fourth = max e.wefrom_node e.weto_node in
@@ -730,21 +730,21 @@ module Dep2pict = struct
                         let two = second <= first && first <= fourth && fourth <= third in
                         one || two && (truncate e.welevel) <= (truncate e3.welevel)
                       )
-                    ) 
+                    )
                     else false
                   | _ -> false
                 ) graph.edges in
-            Edges.iter 
-              (fun e4 -> match e4 with 
+            Edges.iter
+              (fun e4 -> match e4 with
                 | Word_edge e4 -> e4.welevel <- e4.welevel +. 1.
                 | _ ->()
               ) (to_re_evaluate ());
           );
         (* e.welabel <- sprintf "%f" e.welevel;*)
         | Group_edge e -> ()
-      ) 
+      )
       (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
-    
+
     Edges.iter
       (fun e -> match e with
         | Word_edge e ->
@@ -752,29 +752,29 @@ module Dep2pict = struct
           then (e.welevel <- 1.);
         (* printf "from : %d; to : %d; level : %d<br/>" e.wefrom_node e.weto_node e.welevel*)
         | _ -> ()
-      ) 
+      )
       (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
     (* decalage des arcs sur les noeuds *)
     Edges.iter
-      (fun e -> match e with 
-        | Word_edge e -> 
+      (fun e -> match e with
+        | Word_edge e ->
           let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
           let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
-          
+
           (* printf "[DEBUG] from : %d; to : %d; level : %f\n%!" e.wefrom_node e.weto_node e.welevel;*)
-          
+
           (* si arc positif -> *)
           if (e.wefrom_node < e.weto_node)
           then (
             (* decalage à droite pour le noeud d'origine *)
-            let tmp = Edges.filter (fun ee -> match ee with 
-              | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node = e.wefrom_node && ee.weto_node > e.wefrom_node) || (ee.weto_node = e.wefrom_node && ee.wefrom_node > e.wefrom_node)) 
+            let tmp = Edges.filter (fun ee -> match ee with
+              | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node = e.wefrom_node && ee.weto_node > e.wefrom_node) || (ee.weto_node = e.wefrom_node && ee.wefrom_node > e.wefrom_node))
               | _ -> false
             ) graph.edges in
             let tmp = float_of_int (Edges.cardinal tmp) in
             (* decalage à gauche pour le noeud d'arrivée *)
-            let tmp2 = Edges.filter (fun ee -> match ee with 
+            let tmp2 = Edges.filter (fun ee -> match ee with
               | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node = e.weto_node && ee.weto_node < e.weto_node) || (ee.weto_node = e.weto_node && ee.wefrom_node < e.weto_node))
               | _ -> false
             ) graph.edges in
@@ -790,18 +790,18 @@ module Dep2pict = struct
                 e.wey3 <- w1.wy-.w1.wheight-.graph.vspace*.e.welevel -. !first_level_top_to_add;
                 e.wey4 <- w2.wy-.w2.wheight-.1. -. !first_level_top_to_add;
               | _,_ -> ()
-            end;  
+            end;
           )
-            
+
           else ( (* arc <- *)
             (* decalage à gauche pour le noeud d'origine *)
-            let tmp = Edges.filter (fun ee -> match ee with 
-              | Word_edge ee -> ee.welevel > e.welevel && ((e.wefrom_node = ee.wefrom_node && ee.weto_node < e.wefrom_node) || (ee.wefrom_node < e.wefrom_node && e.wefrom_node = ee.weto_node)) 
+            let tmp = Edges.filter (fun ee -> match ee with
+              | Word_edge ee -> ee.welevel > e.welevel && ((e.wefrom_node = ee.wefrom_node && ee.weto_node < e.wefrom_node) || (ee.wefrom_node < e.wefrom_node && e.wefrom_node = ee.weto_node))
               | _ -> false
             ) graph.edges in
             let tmp = float_of_int (Edges.cardinal tmp +1) in
             (* decalage à droite pour le noeud d'arrivée *)
-            let tmp2 = Edges.filter (fun ee -> match ee with 
+            let tmp2 = Edges.filter (fun ee -> match ee with
               | Word_edge ee -> ee.welevel > e.welevel && ((ee.wefrom_node = e.weto_node && ee.weto_node > e.weto_node) || (ee.weto_node = e.weto_node && ee.wefrom_node > e.weto_node) )
               | _ -> false
             ) graph.edges in
@@ -820,25 +820,25 @@ module Dep2pict = struct
             end;
           );
         | Group_edge e -> ()
-      ) 
+      )
       (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
     (* recentrage des arcs sur les mots *)
     Edges.iter
-      (fun e -> match e with 
-        | Word_edge e -> 
+      (fun e -> match e with
+        | Word_edge e ->
           let nodeA = Dep2pict_types.get_word e.wefrom_node graph.nodes in
           let nodeB = Dep2pict_types.get_word e.weto_node graph.nodes in
           begin match nodeA,nodeB with
             | Word w1, Word w2 ->
               (* let c1 = w1.wx+.w1.wwidth/.2. in*)
               let diff1 = w1.wnb_edges_right_top - w1.wnb_edges_left_top - 1 in
-              if (diff1 > 0) 
+              if (diff1 > 0)
               then (
                 let dec = (foi (w1.wnb_edges_right_top - w1.wnb_edges_left_top)) /. 2. -. 0.5 in
                 e.wex1 <- e.wex1 -. (dec*.graph.hspace);
                 e.wex2 <- e.wex2 -. (dec*.graph.hspace);
-              ) 
+              )
               else
                 if (diff1 <= -1)
                 then (
@@ -853,8 +853,8 @@ module Dep2pict = struct
                 let dec = (foi (w2.wnb_edges_right_top - w2.wnb_edges_left_top)) /. 2. -. 0.5 in
                 e.wex3 <- e.wex3 -. (dec*.graph.hspace);
                 e.wex4 <- e.wex4 -. (dec*.graph.hspace);
-              ) 
-              else 
+              )
+              else
                 if (diff2 <= -1)
                 then (
                   let dec = (foi (w2.wnb_edges_left_top - w2.wnb_edges_right_top)) /. 2. +. 0.5 in
@@ -911,7 +911,7 @@ module Dep2pict = struct
               | "dot" -> "stroke-dasharray:1,1;"
               | "dash" -> "stroke-dasharray:3,1;"
               | _ -> "")
-            e.wecolor 
+            e.wecolor
             (transform_float e.wex1) (transform_float e.wey1)
             (transform_float e.wex2) (transform_float (e.wey2+.4.))
             (transform_float (e.wex2+.(1.*.sign))) (transform_float (e.wey2+.2.))
@@ -926,8 +926,8 @@ module Dep2pict = struct
       ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
     Buffer.contents buff
 
-  (* ----------------------------------------------------------------------------- *)                     
-  let words_edges_to_svg_bottom graph = 
+  (* ----------------------------------------------------------------------------- *)
+  let words_edges_to_svg_bottom graph =
     if (not graph.gr_graph)
     then Edges.iter
       (function
@@ -961,8 +961,8 @@ module Dep2pict = struct
             ) graph.edges
         | _ -> ()
       ) (Edges.filter (fun e -> match e with Word_edge e -> not e.wetop | _ -> false) graph.edges)
-      
-  (* ----------------------------------------------------------------------------- *)                     
+
+  (* ----------------------------------------------------------------------------- *)
   let groups_edges_to_svg graph =
     recalculate_index graph;
     let buff = Buffer.create 32 in
@@ -974,7 +974,7 @@ module Dep2pict = struct
         | Word_edge e -> ()
         | Group_edge e ->
           (* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
-          let nodeA = 
+          let nodeA =
             try Dep2pict_types.get_word e.gefrom_node graph.nodes
             with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
           let nodeB =
@@ -982,18 +982,18 @@ module Dep2pict = struct
             with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
           begin
             match (nodeA, nodeB) with
-              | (Word w, Group g) 
+              | (Word w, Group g)
               | (Group g, Word w) ->
                 if w.windex_x < g.gindex_x
                 then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
                   w.wnb_edges_right_bottom <- w.wnb_edges_right_bottom + 1;
                   g.gnb_edges_left <- g.gnb_edges_left + 1;
-                ) 
+                )
                 else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
                   w.wnb_edges_left_bottom <- w.wnb_edges_left_bottom + 1;
-                  g.gnb_edges_right <- g.gnb_edges_right + 1;                                                                     
+                  g.gnb_edges_right <- g.gnb_edges_right + 1;
                 )
-              | (Group g1, Group g2) -> 
+              | (Group g1, Group g2) ->
                 if g1.gindex_x < g2.gindex_x
                 then ( (* g1 est avant g2; +1 droite pour g1; +1 gauche pour g2 *)
                   g1.gnb_edges_right <- g1.gnb_edges_right + 1;
@@ -1001,9 +1001,9 @@ module Dep2pict = struct
                 )
                 else ( (* g1 est apres g2; +1 gauche pour g1; +1 droite pour g2 *)
                   g1.gnb_edges_left <- g1.gnb_edges_left + 1;
-                  g2.gnb_edges_right <- g2.gnb_edges_right + 1;                                                                   
+                  g2.gnb_edges_right <- g2.gnb_edges_right + 1;
                 )
-              | Word w1, Word w2 -> 
+              | Word w1, Word w2 ->
                 if w1.windex_x < w2.windex_x
                 then ( (* le mot est avant le groupe; +1 droite pour le mot; +1 gauche pour le groupe *)
                   w1.wnb_edges_right_bottom <- w1.wnb_edges_right_bottom + 1;
@@ -1011,22 +1011,22 @@ module Dep2pict = struct
                 )
                 else ( (* le mot est apres le groupe; +1 gauche pour le mot; +1 droite pour le groupe *)
                   w1.wnb_edges_left_bottom <- w1.wnb_edges_left_bottom + 1;
-                  w2.wnb_edges_right_bottom <- w2.wnb_edges_right_bottom + 1;                                                                     
+                  w2.wnb_edges_right_bottom <- w2.wnb_edges_right_bottom + 1;
                 )
           end;
-          
+
           (* calcul du nombre d'arc en dessous du courant *)
           let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
           let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-          
+
           if !first
           then (
             e.gelevel <- 0. ;
             first := false;
-          ) 
+          )
           else (
             Edges2.iter
-              (fun e2 -> match e2 with 
+              (fun e2 -> match e2 with
                 | Group_edge e2 ->
                   let nodeA =
                     try Dep2pict_types.get_word e2.gefrom_node graph.nodes
@@ -1036,58 +1036,58 @@ module Dep2pict = struct
                     with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
                   let e2from = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
                   let e2to = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-                  if (e2.geindex != e.geindex) 
+                  if (e2.geindex != e.geindex)
                   then (
-                    if (efrom < eto) 
+                    if (efrom < eto)
                     then ( (* premier arc -> *)
-                      if (e2from < e2to) 
+                      if (e2from < e2to)
                       then ( (* deuxieme arc -> *)
                         let _1 = efrom
                         and _2 = e2from
                         and _3 = e2to
                         and _4 = eto in
-                        if (_1<=_2 && _3<=_4) 
+                        if (_1<=_2 && _3<=_4)
                         then (e.gelevel <- max e.gelevel (e2.gelevel+.1.);
                         (* e.gelabel <- "ICI1"; *)
                         (* printf "ICI1 : %d %d %d %d\n%!" _1 _2 _3 _4;*)
                         )
-                      ) 
+                      )
                       else
-                        if (e2from > e2to) 
+                        if (e2from > e2to)
                         then ( (* deuxieme arc <- *)
                           (* printf "ARG!!\n%!";*)
                           let _1 = efrom
                           and _2 = e2to
                           and _3 = e2from
                           and _4 = eto in
-                          if (_1<=_2 && _3<=_4) 
+                          if (_1<=_2 && _3<=_4)
                           then (e.gelevel <- max e.gelevel (e2.gelevel+.1.);)
                         )
-                    ) 
-                    else 
-                      if (efrom >= eto) 
+                    )
+                    else
+                      if (efrom >= eto)
                       then ( (* premier arc <- *)
-                        if (e2from < e2to) 
+                        if (e2from < e2to)
                         then ( (* deuxieme arc -> *)
                           let _1 = eto
                           and _2 = e2from
                           and _3 = e2to
                           and _4 = efrom in
                           if (_1<=_2 && _3<=_4) then (e.gelevel <- max e.gelevel (e2.gelevel+.1.))
-                        ) 
-                        else 
-                          if (e2from > e2to) 
+                        )
+                        else
+                          if (e2from > e2to)
                           then ( (* deuxieme arc <- *)
                             let _1 = eto
                             and _2 = e2to
                             and _3 = e2from
                             and _4 = efrom in
-                            if (_1<=_2 && _3<=_4) 
+                            if (_1<=_2 && _3<=_4)
                             then (e.gelevel <- max e.gelevel (e2.gelevel+.1.)
                             )
                           )
                       );
-                    if (e.gelevel < 1.) 
+                    if (e.gelevel < 1.)
                     then (e.gelevel <- 1.)
                   );
                 | _ -> ()
@@ -1095,7 +1095,7 @@ module Dep2pict = struct
           );
       (* printf "%d->%d : %f\n%!" e.gefrom_node e.geto_node e.gelevel *)
       ) edges2;
-    
+
     Edges2.iter
       (fun e -> match e with
         | Group_edge e ->
@@ -1108,42 +1108,42 @@ module Dep2pict = struct
           let c = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
           let d = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
           let level = ref 0 in
-          Edges2.iter 
-            (fun e2 -> match e2 with 
+          Edges2.iter
+            (fun e2 -> match e2 with
               | Group_edge e2 ->
-                if (e2.geindex != e.geindex) 
-                then (                                          
+                if (e2.geindex != e.geindex)
+                then (
                   (* calcul des niveaux pour les arcs croisés *)
                   let nodeA =
                     try Dep2pict_types.get_word e2.gefrom_node graph.nodes
                     with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
-                  let nodeB = 
+                  let nodeB =
                     try Dep2pict_types.get_word e2.geto_node graph.nodes
                     with Not_found ->  Dep2pict_types.get_group e2.geto_node graph.nodes in
                   let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
                   let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-                  if (c < d) 
+                  if (c < d)
                   then ( (* premier arc -> *)
-                    if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.))) 
-                    then ( 
+                    if (a > c && a < d && (b > d || b < c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.)))
+                    then (
                       e.gelevel <- e2.gelevel +.1.;
                       incr level;
-                    ) 
-                    else 
-                      if (b > c && b < d && (a > d || a < c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.))) 
-                      then ( 
+                    )
+                    else
+                      if (b > c && b < d && (a > d || a < c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.)))
+                      then (
                         e.gelevel <- e2.gelevel +.1.;
                         incr level;
                       )
-                  ) 
+                  )
                   else ( (* premier arc <- *)
                     if (a < c && a > d && (b < d || b > c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.)))
-                    then ( 
+                    then (
                       e.gelevel <- e2.gelevel +.1.;
                       incr level;
                     ) else
                       if (b < c && b > d && (a < d || a > c) && (truncate (e.gelevel*.10.)) = (truncate (e2.gelevel*.10.)))
-                      then ( 
+                      then (
                         e.gelevel <- e2.gelevel +.1.;
                         incr level;
                       )
@@ -1153,13 +1153,13 @@ module Dep2pict = struct
             ) edges2;
 
           if (!level > 0)
-          then ( 
+          then (
             let to_re_evaluate = Edges.filter
-              (fun ex -> match ex with 
-                | Group_edge e3 -> 
-                  if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then ( 
+              (fun ex -> match ex with
+                | Group_edge e3 ->
+                  if (e3.geindex != e.geindex && e3.gelevel >= e.gelevel) then (
                     (*                                                                          printf "to re evaluate? : from : %d; to : %d; level : %f\n%!" e3.gefrom_node e3.geto_node e3.gelevel;*)
-                    let nodeA = 
+                    let nodeA =
                       try Dep2pict_types.get_word e3.gefrom_node graph.nodes
                       with Not_found -> Dep2pict_types.get_group e3.gefrom_node graph.nodes in
                     let nodeB =
@@ -1168,7 +1168,7 @@ module Dep2pict = struct
                     let a = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
                     let b = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
                     if (abs(a-b) >= abs(c-d))
-                    then ( 
+                    then (
                       let first = min a b and
                           second = min c d and
                           third = max c d and
@@ -1177,8 +1177,8 @@ module Dep2pict = struct
                       let one = first <= second && second <= third && third <= fourth in
                       let two = second <= first && first <= third && third <= fourth in
                       one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
-                    ) 
-                    else ( 
+                    )
+                    else (
                       let first = min a b and
                           second = min c d and
                           third = max a b and
@@ -1187,14 +1187,14 @@ module Dep2pict = struct
                       let two = second <= first && first <= fourth && fourth <= third in
                       one || two && (truncate e.gelevel) <= (truncate e3.gelevel)
                     )
-                  ) else ( 
+                  ) else (
                     false
                   )
                 | _ -> false
               ) graph.edges in
-            Edges.iter (fun e4 -> 
-              match e4 with 
-                | Group_edge e4 -> 
+            Edges.iter (fun e4 ->
+              match e4 with
+                | Group_edge e4 ->
                   e4.gelevel <- e4.gelevel +. 1.
                 | _ ->()
             ) to_re_evaluate;
@@ -1204,7 +1204,7 @@ module Dep2pict = struct
       ) edges2;
 
     let edges3 = Dep2pict_types.tranform_edges_to_edges3 graph in
-    Edges3.iter ( 
+    Edges3.iter (
       fun e -> match e with
         | Group_edge e ->
           if (e.gelevel > 0.)
@@ -1220,12 +1220,12 @@ module Dep2pict = struct
             let efrom = min c d in
             let eto = max c d in
             let need_down_step = ref true in
-            Edges3.iter ( 
+            Edges3.iter (
               fun e2 -> match e2 with
                 | Group_edge e2 ->
                   if (e2.geindex != e.geindex && e2.gelevel < 1.)
                   then (
-                    let nodeA = 
+                    let nodeA =
                       try Dep2pict_types.get_word e2.gefrom_node graph.nodes
                       with Not_found -> Dep2pict_types.get_group e2.gefrom_node graph.nodes in
                     let nodeB =
@@ -1245,8 +1245,8 @@ module Dep2pict = struct
                   )
                 | _ -> ()
             ) edges3;
-            
-            Edges3.iter ( 
+
+            Edges3.iter (
               fun e2 -> match e2 with
                 | Group_edge e2 ->
                   if (e2.geindex != e.geindex)
@@ -1263,7 +1263,7 @@ module Dep2pict = struct
                     then ( (* premier arc -> *)
                       if (a > c && a < d && (b > d || b < c))
                       then need_down_step :=false
-                      else 
+                      else
                         if (b > c && b < d && (a > d || a < c))
                         then need_down_step := false
                     ) else ( (* premier arc <- *)
@@ -1276,17 +1276,17 @@ module Dep2pict = struct
                   )
                 | _ -> ()
             ) edges3;
-            if (!need_down_step) 
+            if (!need_down_step)
             then e.gelevel <- e.gelevel -. 1.
           )
         | _ -> ()
     ) edges3;
-    
+
     (* point de départ minimum des arcs *)
     let min_height = ref 0. in
     Nodes.iter
-      (fun n -> match n with 
-        | Word word -> 
+      (fun n -> match n with
+        | Word word ->
           if (word.subword <> "")
           then (
             let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
@@ -1294,18 +1294,18 @@ module Dep2pict = struct
             if (List.length splitted > 1)
             then (min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.))
             else (min_height := max !min_height (word.wy+.h+.10.))
-          ) 
+          )
           else (min_height := max !min_height (word.wy+.10.))
         | Group g -> min_height := max !min_height (g.gy+.10.);
       ) graph.nodes;
-    
+
     min_height := !min_height -. 5.;
 
     (* decalage des arcs sur les noeuds + points *)
     Edges2.iter (
-      fun e -> match e with 
+      fun e -> match e with
         | Word_edge e -> ()
-        | Group_edge e -> 
+        | Group_edge e ->
           let nodeA =
             try Dep2pict_types.get_word e.gefrom_node graph.nodes
             with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
@@ -1314,14 +1314,14 @@ module Dep2pict = struct
             with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
           let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
           let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-          
+
           (* si arc positif -> *)
           if (efrom < eto)
           then (
             (* decalage à droite pour le noeud d'origine *)
             let tmp = Edges.filter
-              (fun ee -> match ee with 
-                | Group_edge ee -> 
+              (fun ee -> match ee with
+                | Group_edge ee ->
                   let nodeA =
                     try Dep2pict_types.get_word ee.gefrom_node graph.nodes
                     with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
@@ -1330,19 +1330,19 @@ module Dep2pict = struct
                     with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
                   let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
                   let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-                  ee.gelevel > e.gelevel && ((eefrom = efrom && eeto > efrom) || (eeto = efrom && eefrom > efrom)) 
+                  ee.gelevel > e.gelevel && ((eefrom = efrom && eeto > efrom) || (eeto = efrom && eefrom > efrom))
                 | _ -> false
               ) graph.edges in
             let tmp = float_of_int (Edges.cardinal tmp) in
 
             (* decalage à gauche pour le noeud d'arrivée *)
             let tmp2 = Edges.filter
-              (fun ee -> match ee with 
-                | Group_edge ee -> 
-                  let nodeA = 
+              (fun ee -> match ee with
+                | Group_edge ee ->
+                  let nodeA =
                     try Dep2pict_types.get_word ee.gefrom_node graph.nodes
                     with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
-                  let nodeB = 
+                  let nodeB =
                     try Dep2pict_types.get_word ee.geto_node graph.nodes
                     with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
                   let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
@@ -1360,8 +1360,8 @@ module Dep2pict = struct
                 e.gey1 <- w1.gy-.w1.gheight+.1.;
                 e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-                e.gey4 <- 
-                  if (w2.subword <> "") 
+                e.gey4 <-
+                  if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = Str.split (Str.regexp "#") w2.original_subword in
@@ -1374,7 +1374,7 @@ module Dep2pict = struct
                 e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
                 e.gex3 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
                 e.gex4 <- w2.gx+.(w2.gwidth/.2.)-.graph.hspace*.tmp2;
-                e.gey1 <- 
+                e.gey1 <-
                   if (w1.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
@@ -1396,12 +1396,12 @@ module Dep2pict = struct
                 e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey4 <- w2.gy-.w2.gheight+.3.;
-              | Word w1, Word w2 -> 
+              | Word w1, Word w2 ->
                 e.gex1 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
                 e.gex2 <- w1.wx+.(w1.wwidth/.2.)+.graph.hspace*.tmp;
                 e.gex3 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
                 e.gex4 <- w2.wx+.(w2.wwidth/.2.)-.graph.hspace*.tmp2;
-                e.gey1 <- 
+                e.gey1 <-
                   if (w1.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
@@ -1412,7 +1412,7 @@ module Dep2pict = struct
                   ) else (w1.wy+.3.;);
                 e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
-                e.gey4 <- 
+                e.gey4 <-
                   if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
@@ -1422,12 +1422,12 @@ module Dep2pict = struct
                     else (w2.wy+.h+.4.)
                   ) else (w2.wy+.4.);
             end;
-            
-          ) 
+
+          )
           else ( (* arc negatif <- *)
             (* decalage à gauche pour le noeud d'origine *)
-            let tmp = Edges.filter (fun ee -> match ee with 
-              | Group_edge ee -> 
+            let tmp = Edges.filter (fun ee -> match ee with
+              | Group_edge ee ->
                 let nodeA =
                   try Dep2pict_types.get_word ee.gefrom_node graph.nodes
                   with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
@@ -1436,13 +1436,13 @@ module Dep2pict = struct
                   with Not_found -> Dep2pict_types.get_group ee.geto_node graph.nodes in
                 let eefrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
                 let eeto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-                ee.gelevel > e.gelevel && ((efrom = eefrom && eeto < efrom) || (eefrom < efrom && efrom = eeto)) 
+                ee.gelevel > e.gelevel && ((efrom = eefrom && eeto < efrom) || (eefrom < efrom && efrom = eeto))
               | _ -> false
             ) graph.edges in
             let tmp = float_of_int (Edges.cardinal tmp +1) in
             (* decalage à droite pour le noeud d'arrivée *)
-            let tmp2 = Edges.filter (fun ee -> match ee with 
-              | Group_edge ee -> 
+            let tmp2 = Edges.filter (fun ee -> match ee with
+              | Group_edge ee ->
                 let nodeA =
                   try Dep2pict_types.get_word ee.gefrom_node graph.nodes
                   with Not_found -> Dep2pict_types.get_group ee.gefrom_node graph.nodes in
@@ -1462,11 +1462,11 @@ module Dep2pict = struct
                 e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
                 e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
                 e.gey1 <- w1.gy-.w1.gheight+.1.;
-                
+
                 e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey4 <-
-                  if (w2.subword <> "") 
+                  if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = Str.split (Str.regexp "#") w2.original_subword in
@@ -1480,14 +1480,14 @@ module Dep2pict = struct
                 e.gex3 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
                 e.gex4 <- w2.gx+.(w2.gwidth/.2.)+.graph.hspace*.tmp2;
                 e.gey1 <-
-                  if (w1.subword <> "") 
+                  if (w1.subword <> "")
                   then  (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
                     let splitted = Str.split (Str.regexp "#") w1.original_subword in
-                    if (List.length splitted > 1) 
+                    if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.)
                     else (w1.wy+.h+.3.)
-                  ) 
+                  )
                   else (w1.wy+.3.);
                 e.gey2 <- !min_height+.graph.vspace*.e.gelevel;
                 e.gey3 <- !min_height+.graph.vspace*.e.gelevel;
@@ -1506,7 +1506,7 @@ module Dep2pict = struct
                 e.gex2 <- w1.wx+.(w1.wwidth/.2.)-.graph.hspace*.tmp;
                 e.gex3 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
                 e.gex4 <- w2.wx+.(w2.wwidth/.2.)+.graph.hspace*.tmp2;
-                e.gey1 <- 
+                e.gey1 <-
                   if (w1.subword <> "")
                   then  (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
@@ -1525,7 +1525,7 @@ module Dep2pict = struct
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w2.wy+.h+.4.)
-                  ) 
+                  )
                   else (w2.wy+.4.;)
             end
           )
@@ -1533,9 +1533,9 @@ module Dep2pict = struct
 
     (* recentrage des arcs sur les mots *)
     Edges2.iter (
-      fun e -> match e with 
-        | Word_edge e -> ()                                             
-        | Group_edge e -> 
+      fun e -> match e with
+        | Word_edge e -> ()
+        | Group_edge e ->
           let nodeA =
             try Dep2pict_types.get_word e.gefrom_node graph.nodes
             with Not_found -> Dep2pict_types.get_group e.gefrom_node graph.nodes in
@@ -1544,7 +1544,7 @@ module Dep2pict = struct
             with Not_found -> Dep2pict_types.get_group e.geto_node graph.nodes in
           let efrom = match nodeA with Word w -> w.windex_x | Group g -> g.gindex_x in
           let eto = match nodeB with Word w -> w.windex_x | Group g -> g.gindex_x in
-          
+
           begin match nodeA,nodeB with
             | Word w1, Group w2 ->
               let diff1 = w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom - 1 in
@@ -1553,9 +1553,9 @@ module Dep2pict = struct
                 let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
                 e.gex1 <- e.gex1 -. (dec*.graph.hspace);
                 e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-              ) 
-              else 
-                if (diff1 <= -1) 
+              )
+              else
+                if (diff1 <= -1)
                 then (
                   let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
                   e.gex1 <- e.gex1 +. (dec*.graph.hspace);
@@ -1582,9 +1582,9 @@ module Dep2pict = struct
                 let dec = (foi (g.gnb_edges_right - g.gnb_edges_left)) /. 2. -. 0.5 in
                 e.gex1 <- e.gex1 -. (dec*.graph.hspace);
                 e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-              ) 
-              else 
-                if (diff1 <= -1) 
+              )
+              else
+                if (diff1 <= -1)
                 then (
                   let dec = (foi (g.gnb_edges_left - g.gnb_edges_right)) /. 2. +. 0.5 in
                   e.gex1 <- e.gex1 +. (dec*.graph.hspace);
@@ -1596,8 +1596,8 @@ module Dep2pict = struct
                 let dec = (foi (w.wnb_edges_right_bottom - w.wnb_edges_left_bottom)) /. 2. -. 0.5 in
                 e.gex3 <- e.gex3 -. (dec*.graph.hspace);
                 e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-              ) 
-              else 
+              )
+              else
                 if (diff2 <= -1)
                 then (
                   let dec = (foi (w.wnb_edges_left_bottom - w.wnb_edges_right_bottom)) /. 2. +. 0.5 in
@@ -1611,9 +1611,9 @@ module Dep2pict = struct
                 let dec = (foi (g1.gnb_edges_right - g1.gnb_edges_left)) /. 2. -. 0.5 in
                 e.gex1 <- e.gex1 -. (dec*.graph.hspace);
                 e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-              ) 
-              else 
-                if (diff1 <= -1) 
+              )
+              else
+                if (diff1 <= -1)
                 then (
                   let dec = (foi (g1.gnb_edges_left - g1.gnb_edges_right)) /. 2. +. 0.5 in
                   e.gex1 <- e.gex1 +. (dec*.graph.hspace);
@@ -1626,7 +1626,7 @@ module Dep2pict = struct
                 e.gex3 <- e.gex3 -. (dec*.graph.hspace);
                 e.gex4 <- e.gex4 -. (dec*.graph.hspace);
               )
-              else 
+              else
                 if (diff2 <= -1)
                 then (
                   let dec = (foi (g2.gnb_edges_left - g2.gnb_edges_right)) /. 2. +. 0.5 in
@@ -1640,8 +1640,8 @@ module Dep2pict = struct
                 let dec = (foi (w1.wnb_edges_right_bottom - w1.wnb_edges_left_bottom)) /. 2. -. 0.5 in
                 e.gex1 <- e.gex1 -. (dec*.graph.hspace);
                 e.gex2 <- e.gex2 -. (dec*.graph.hspace);
-              ) 
-              else 
+              )
+              else
                 if (diff1 <= -1)
                 then (
                   let dec = (foi (w1.wnb_edges_left_bottom - w1.wnb_edges_right_bottom)) /. 2. +. 0.5 in
@@ -1654,7 +1654,7 @@ module Dep2pict = struct
                 let dec = (foi (w2.wnb_edges_right_bottom - w2.wnb_edges_left_bottom)) /. 2. -. 0.5 in
                 e.gex3 <- e.gex3 -. (dec*.graph.hspace);
                 e.gex4 <- e.gex4 -. (dec*.graph.hspace);
-              ) 
+              )
               else
                 if (diff2 <= -1)
                 then (
@@ -1704,14 +1704,14 @@ module Dep2pict = struct
                 (title label_id)
                 (svg_escape e.gelabel)
             end;
-          
+
           bprintf buff "<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" %s>%s</path>\n"
             (if e.georiented then sprintf "marker-end:url(#markerendgroup_%i);" e.geindex else "")
             (match e.gestyle with
               | "dot" -> "stroke-dasharray:1,1;"
               | "dash" -> "stroke-dasharray:3,1;"
               | _ -> "")
-            e.gecolor 
+            e.gecolor
             (transform_float e.gex1)
             (transform_float e.gey1)
             (transform_float e.gex2 )
@@ -1732,8 +1732,8 @@ module Dep2pict = struct
             (title path_id)
     ) edges2;
     Buffer.contents buff
-      
-  (* ----------------------------------------------------------------------------- *)                     
+
+  (* ----------------------------------------------------------------------------- *)
   let graph_to_svg graph =
     leftmost_highlight := None; (* reinitialize *)
     let nodes = nodes_to_svg graph in
@@ -1750,7 +1750,7 @@ module Dep2pict = struct
     bprintf buff "<!-- Created with dep2pict %s -->\n" version;
     bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" onload=\"init(evt)\" width=\"%s\" height=\"%s\">\n"
       (transform_float(width*.scale)) (transform_float(height*.scale +. 2.));
-    
+
     bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"http://ajax.googleapis.com/ajax/libs/jquery/1.8.3/jquery.min.js\"></script>\n";
     bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"svg_cliquable.js\"></script>\n";
 
@@ -1774,19 +1774,19 @@ module Dep2pict = struct
   (*******************************************)
   (** TO SVG                                 *)
   (*******************************************)
-  let handle svg_fct = 
+  let handle svg_fct =
     try svg_fct () with
       | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
       | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
       | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
       | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
 
-  let fromXmlFileToSvgFile ?(debug=false) input output n = 
-    handle 
+  let fromXmlFileToSvgFile ?(debug=false) input output n =
+    handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let xml_string = Dep2pict_utils.readFile input in 
+        let xml_string = Dep2pict_utils.readFile input in
         let graph = Dep2pict_Xml_Parser.parse xml_string n in
         nodes_placement graph;
         let (svg,width,height,_) = graph_to_svg graph in
@@ -1796,50 +1796,50 @@ module Dep2pict = struct
         (width,height)
       )
 
-  let fromDepFileToSvgFile ?(debug=false) input output = 
-    handle 
+  let fromDepFileToSvgFile ?(debug=false) input output =
+    handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = Dep2pict_utils.readFile input in 
+        let dep_string = Dep2pict_utils.readFile input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         let out = open_out output in
         output_string out svg;
         close_out out;
         (width,height)
-      ) 
-      
-  let fromXmlFileToSvgString ?(debug=false) input n = 
-    handle 
+      )
+
+  let fromXmlFileToSvgString ?(debug=false) input n =
+    handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let xml_string = Dep2pict_utils.readFile input in 
+        let xml_string = Dep2pict_utils.readFile input in
         let graph = Dep2pict_Xml_Parser.parse xml_string n in
         nodes_placement graph;
         let (svg,width,height,_) = graph_to_svg graph in
         svg
-      ) 
-      
+      )
+
   let fromDepFileToSvgString input =
-    handle 
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = Dep2pict_utils.readFile input in 
+        let dep_string = Dep2pict_utils.readFile input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         svg
-      ) 
+      )
 
-  let fromXmlStringToSvgFile ?scale input output n = 
-    handle 
+  let fromXmlStringToSvgFile ?scale input output n =
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
         let pre_graph = Dep2pict_Xml_Parser.parse input n in
-        let graph = 
+        let graph =
           match scale with
-            | None -> pre_graph 
+            | None -> pre_graph
             | Some s -> { pre_graph with scale = s } in
         nodes_placement graph;
         let (svg,width,height,_) = graph_to_svg graph in
@@ -1847,84 +1847,88 @@ module Dep2pict = struct
         output_string out svg;
         close_out out;
         (width,height)
-      ) 
+      )
 
-  let fromDepStringToSvgFile input output = 
-    handle 
+  let fromDepStringToSvgFile input output =
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = input in 
+        let dep_string = input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         let out = open_out output in
         output_string out svg;
         close_out out;
         (width,height)
-      ) 
+      )
 
-  let fromDepStringToSvgFile_with_pos input output = 
-    handle 
+  let fromDepStringToSvgFile_with_pos input output =
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = input in 
+        let dep_string = input in
         let graph = proceed dep_string in
         let (svg,width,height,highlight_position) = graph_to_svg graph in
         let out = open_out output in
         output_string out svg;
         close_out out;
         (width,height,highlight_position)
-      ) 
+      )
 
-  let fromXmlStringToSvgString input output n = 
-    handle 
+  let fromXmlStringToSvgString input output n =
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
         let graph = Dep2pict_Xml_Parser.parse input n in
         nodes_placement graph;
         let (svg,width,height,_) = graph_to_svg graph in
         svg
-      ) 
-      
+      )
+
   let fromDepStringToSvgString input =
-    handle 
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = input in 
+        let dep_string = input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         svg
-      ) 
+      )
 
-  let fromConllStringToSvgString input =
+  let fromConllStringToSvgString ?(infos=[]) input =
     let lines = Str.split (Str.regexp "\n") input in
-    handle 
+    handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines lines in 
+        let dep_string = from_conll_lines ~infos lines in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         svg
-      ) 
+      )
 
-  let fromConllFileToSvgFile ?(debug=false) ?(features="") ?(eps_ref=false) input output =
-    handle 
+  let fromConllFileToSvgFile ?(debug=false) ?(infos=[]) input output =
+    handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = from_conll_file ~features ~eps_ref input in 
+        let dep_string = from_conll_file ~infos input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         let out = open_out output in
         output_string out svg;
         close_out out;
         (width,height)
-      ) 
+      )
 
-  let fromConllFileToDep ?(features="") ?(eps_ref=false) input output = 
-    let dep_string = from_conll_file ~features ~eps_ref input in
+  let fromConllFileToDep ?(infos=[]) input output =
+    let dep_string = from_conll_file ~infos input in
     let out = open_out output in
     output_string out dep_string;
     close_out out
+
+  let fromConllStringToDepString input =
+    let lines = Str.split (Str.regexp "\n") input in
+    from_conll_lines lines
 
   (*******************************************)
   (** TO PNG                                 *)
@@ -1933,7 +1937,7 @@ module Dep2pict = struct
     let command = sprintf "rsvg-convert -f png -o %s %s" png svg in
     try ignore (Sys.command command)
     with _ -> Log.fcritical "[Dep2pict] BUG: fails to execute command \"%s\"" command
-      
+
   let fromXmlFileToPng input output n =
     let tmp_name = Filename.temp_file "tmp" "svg" in
     let (width,height) = fromXmlFileToSvgFile input tmp_name n in
@@ -1964,9 +1968,9 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height,highlight_position)
 
-  let fromConllFileToPng ?(features="") ?(eps_ref=false) input output =
+  let fromConllFileToPng ?(infos=[]) input output =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~features ~eps_ref input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~infos input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -2000,7 +2004,7 @@ module Dep2pict = struct
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
       (width,height)
     with err -> raise Rsvg_convert_unavailable
-      
+
   let fromDepStringToPdf input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
     let (width,height) = fromDepStringToSvgFile input tmp_name in
@@ -2010,9 +2014,9 @@ module Dep2pict = struct
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromConllFileToPdf ?(features="") ?(eps_ref=false) input output =
+  let fromConllFileToPdf ?(infos=[]) input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~features ~eps_ref input tmp_name in
+    let (width,height) = fromConllFileToSvgFile ~infos input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
