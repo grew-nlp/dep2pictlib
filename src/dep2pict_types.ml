@@ -16,7 +16,6 @@ type word = {
   mutable italic:bool;
   mutable bold:bool;
   mutable subword:string;
-  mutable original_subword:string;
   mutable forecolor:string;
   mutable subcolor:string;
 }

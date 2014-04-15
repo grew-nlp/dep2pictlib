@@ -268,7 +268,6 @@ word:
               italic=false;
               bold=false;
               subword="";
-              original_subword="";
               forecolor="black";
               subcolor="black";
               wnb_edges_left_top=0;
@@ -286,12 +285,7 @@ word:
 
 word_properties:
         | MAINWORD EQUAL s = QUOTED_STRING      { !Dep2pict_global.word.text <- s }
-        | SUBWORD EQUAL s = QUOTED_STRING
-          {
-            !Dep2pict_global.word.original_subword <- s;
-            let tmp = Str.global_replace (Str.regexp (":C:.*#?")) "#" s in
-            !Dep2pict_global.word.subword <- tmp;
-          }
+        | SUBWORD EQUAL s = QUOTED_STRING       { !Dep2pict_global.word.subword <- s }
                 
         | FORECOLOR EQUAL v = VALUE             { !Dep2pict_global.word.forecolor <- v}
         | FORECOLOR EQUAL v = QUOTED_STRING     { !Dep2pict_global.word.forecolor <- v}

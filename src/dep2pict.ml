@@ -41,6 +41,20 @@ module Dep2pict = struct
     then sprintf "<title>%s</title>" id
     else ""
 
+  let pad = 2.
+
+  let base_text_attribs = [
+    ("text-anchor", "middle");
+    ("text-align", "center")
+  ] @ 
+    if !Dep2pict_global.debug
+    then [
+      ("onmouseover", "evt.target.setAttribute('opacity', '0.5');");
+      ("onmouseout", "evt.target.setAttribute('opacity','1)');");
+    ]
+    else []
+
+
   (* ----------------------------------------------------------------------------- *)
   let label_spec conll_label =
     match Str.bounded_split (Str.regexp ":") conll_label 2 with
@@ -137,6 +151,35 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
 
+  (* TODO: move somewhere else *)
+  let foldi_left f init l =
+    fst 
+      (List.fold_left 
+	 (fun (acc,i) elt -> (f i acc elt, i+1))
+	 (init,0) l
+      )
+
+  let iteri fct = 
+    let rec loop i = function 
+      | [] -> ()
+      | h::t -> (fct i h); (loop (i+1) t)
+    in loop 0
+
+  let get_word_text s =
+    match Str.split (Str.regexp ":[A-Z]:") s with
+      | [] -> Log.fcritical "illegal subword >>>%s<<<" s
+      | text::_ -> text
+
+  let get_word_att att s =
+    let rec loop = function
+      | (Str.Delim d) :: (Str.Text value) :: _ when d=att-> Some value
+      | x::t -> loop t
+      | _ -> None in
+    loop (Str.full_split (Str.regexp ":[A-Z]:") s)
+
+  let get_word_color = get_word_att ":C:"
+  let get_word_bgcolor = get_word_att ":B:"
+
   (* ----------------------------------------------------------------------------- *)
   let nodes_placement graph =
     let x_orig = ref (0.+.graph.margin_left) in
@@ -145,35 +188,35 @@ module Dep2pict = struct
         match n with
           | Word word ->
             let max_width = ref 0. in
-            let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
-            let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-            let splitted2 = List.map (fun s -> try List.nth (Str.split (Str.regexp ":C:") s) 0 with Failure _ -> s) splitted2 in
+            let lines = Str.split (Str.regexp "#") (svg_escape word.text) in
+            let sublines = List.map get_word_text (Str.split (Str.regexp "#") (svg_escape word.subword)) in
             List.iter
               (fun s ->
-                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size s ~bold:word.bold ~italic:word.italic in
+                let text = get_word_text s in
+                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size text ~bold:word.bold ~italic:word.italic in
                 max_width := max !max_width w;
-              ) splitted;
+              ) lines;
             List.iter
               (fun s ->
                 let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
                 (* printf "%s -> %f\n%!" s w; *)
                 max_width := max !max_width w;
-              ) splitted2;
+              ) sublines;
             let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
             (* let (w2,h2,d2) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in *)
             word.wwidth <- !max_width ;
-            if List.length splitted > 1
+            if List.length lines > 1
             then (
-              word.wheight <- (float_of_int (List.length splitted) *. (h+.2.));
-              word.wy <- -1.*.d+.1. +. (float_of_int (List.length splitted-1) *. (h+.2.));
+              word.wheight <- (float_of_int (List.length lines) *. (h+.2.));
+              word.wy <- -1.*.d+.1. +. (float_of_int (List.length lines-1) *. (h+.2.));
             )
             else (
               word.wheight <- h;
               word.wy <- -1.*.d+.1.;
             );
-            (* if (List.length splitted2 > 1) then ( *)
-            (*   word.wheight <- word.wheight +. (float_of_int (List.length splitted2) *. (h2+.2.)); *)
-            (*   word.wy <- word.wy +. (float_of_int (List.length splitted2) *. (h2+.2.)); *)
+            (* if (List.length sublines > 1) then ( *)
+            (*   word.wheight <- word.wheight +. (float_of_int (List.length sublines) *. (h2+.2.)); *)
+            (*   word.wy <- word.wy +. (float_of_int (List.length sublines) *. (h2+.2.)); *)
             (* ); *)
             word.wx <- !x_orig;
             x_orig := !x_orig +. graph.word_spacing +. word.wwidth;
@@ -203,13 +246,14 @@ module Dep2pict = struct
             let top = (float_of_int (List.length splitted) *. (h+.2.)) in
 
             if word.subword <> ""
-            then (
-              let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-              (* printf "%s\n%!" word.original_subword;*)
-              let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
-              let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
-              max_height := max !max_height (top +. hght +. d);
-            )
+            then
+              begin
+                let (_,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+                (* printf "%s\n%!" word.subword;*)
+                let splitted = Str.split (Str.regexp "#") (svg_escape word.subword) in
+                let hght = (float_of_int (List.length splitted) *. (h+.2.)) in
+                max_height := max !max_height (top +. hght +. d);
+              end
           | Group g ->
             max_width := max !max_width (g.gx+.g.gwidth+.20.);
             if g.gx < 0.
@@ -319,8 +363,8 @@ module Dep2pict = struct
                 let splitted = Str.split (Str.regexp "#") (svg_escape word.text) in
                 if (word.subword <> "")
                 then (
-                  let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
-                  let splitted2 = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+                  let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+                  let splitted2 = Str.split (Str.regexp "#") (svg_escape word.subword) in
                   top := max !top ((float_of_int (List.length splitted2))*.(h+.2.)+.(float_of_int (List.length splitted-1))*.h2);
                   max_height := max !max_height ((float_of_int (List.length splitted))*.(h2+.2.)+.5.+.(float_of_int (List.length splitted2))*.(h+.2.));
                 )
@@ -472,85 +516,92 @@ module Dep2pict = struct
         | _ -> ()
       ) graph.nodes;
 
-    Nodes.iter
-      (fun n -> match n with
-        | Word w ->
-          let splitted = Str.split (Str.regexp "#") (svg_escape w.text) in
-          let (ww,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
-          let id = sprintf "word__%s" w.input_id in
-          bprintf buff "<text id=\"%s\" x=\"%s\" y=\"%s\" %s style=\"%sfill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center;\" %s>%s%s</text>\n"
-            id
-            (transform_float(w.wx+.w.wwidth/.2.) )
-            (transform_float(w.wy -. (float_of_int (List.length splitted-1) *. (h+.2.))))
-            (if w.italic then "font-style=\"italic\"" else "")
-            (if w.bold then "font-weight:bold;" else "")
-            w.forecolor
-            graph.word_size
-            graph.fontname
-            (omo ())
-            (title id)
-            (
-              let res = ref "" in
-              if (List.length splitted > 1)
-              then (
-                let i = ref 0 in
-                List.iter
-                  (fun s ->
-                    if !i = 0
-                    then (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\">"^s^"</tspan>\n")
-                    else (res := !res^"<tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\">"^s^"</tspan>\n");
-                    incr i;
-                  ) splitted
-              ) else (res := (svg_escape w.text));
-              !res
-            );
-          if (w.subword <> "")
-          then (
+    let span_line position_x delta_y line = 
+      let text = get_word_text line in
+      match get_word_color line with
+        | None -> bprintf buff "<tspan x=\"%g\" dy=\"%g\">%s</tspan>\n" position_x delta_y text
+        | Some color -> bprintf buff "<tspan x=\"%g\" dy=\"%g\" fill=\"%s\">%s</tspan>\n" position_x delta_y color text in
+
+    Nodes.iter (function
+      | Word w ->
+        let lines = Str.split (Str.regexp "#") (svg_escape w.text) in
+        let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size w.text ~bold:w.bold ~italic:w.italic in
+        let delta_y = h +. 2. in
+        let position_x = w.wx +. w.wwidth /. 2. in
+        let position_y = w.wy -. (float (List.length lines) *. delta_y) in
+
+        (* draw backfround rectangles before text *)
+        let _ = iteri
+          (fun i line ->
+            match get_word_bgcolor line with
+              | None -> ()
+              | Some color ->
+                let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size (get_word_text line) in
+                bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
+                  (position_x -. w /. 2. -. pad)
+                  (position_y +. (float i) *. delta_y +. pad)
+                  (w +. 2. *. pad)
+                  (delta_y +. 0. *. pad)
+                  color
+          ) lines in
+
+        let text_attribs = [
+          ("id", sprintf "word__%s" w.input_id);
+          ("x", sprintf "%g" position_x);
+          ("y", sprintf "%g" position_y);
+          ("font-style", if w.italic then "italic" else "normal");
+          ("font-weight", if w.bold then "bold" else "normal");
+          ("fill", w.forecolor);
+          ("font-size", string_of_int graph.word_size);
+          ("font-family", graph.fontname);
+        ] @ base_text_attribs in
+        bprintf buff "<text %s>\n" (String.concat " " (List.map (fun (attrib,value) -> sprintf "%s=\"%s\"" attrib value) text_attribs));
+        bprintf buff "%s" (title (sprintf "word__%s" w.input_id));
+        List.iter (span_line position_x delta_y) lines;
+        bprintf buff "</text>\n";
+                   
+        if w.subword = ""
+        then ()
+        else
+          begin
+            let lines = Str.split (Str.regexp "#") (svg_escape w.subword) in
             let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w.subword in
-            let id = sprintf "subword__%s" w.input_id in
-            bprintf buff "<text id=\"%s\" x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%spx;font-family:%s;text-anchor:middle;text-align:center\" %s>\n %s\n"
-              id
-              (transform_float (w.wx+.w.wwidth/.2.))
-              (transform_float (w.wy+.2.+.h))
-              w.subcolor
-              (string_of_int graph.subword_size)
-              graph.fontname
-              (omo ())
-              (title id);
+            let delta_y = h +. 2. in
+            let position_x = w.wx +. w.wwidth /. 2. in
+            let position_y = w.wy in
 
-            bprintf buff "%s"
-              (let res = ref "" in
-               let splitted = Str.split (Str.regexp "#") (svg_escape w.original_subword) in
-               if (List.length splitted > 1)
-               then (
-                 let i = ref 0 in
-                 List.iter
-                   (fun s ->
-                     let splitted2 = Str.split (Str.regexp ":C:") s in
-                     let (s,color) =
-                       if (List.length splitted2 > 1)
-                       then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\"");)
-                       else ((s,"")) in
-                     if !i = 0
-                     then (res := !res^"  <tspan x=\""^(transform_float (w.wx+.w.wwidth/.2.))^"\""^color^">"^s^"</tspan>\n")
-                     else (res := !res^"  <tspan x=\""^(transform_float  (w.wx+.w.wwidth/.2.))^"\" dy=\""^(transform_float ((h+.2.)))^"\""^color^">"^s^"</tspan>\n");
-                     incr i;
-                   ) splitted
-               )
-               else (
-                 let splitted2 = Str.split (Str.regexp ":C:") (svg_escape w.subword) in
-                 let (s,color) =
-                   if (List.length splitted2 > 1)
-                   then ((List.hd splitted2," style=\"fill:"^(List.hd (List.tl splitted2))^"\""))
-                   else ((svg_escape w.subword,"")) in
-                 res := !res^"  <tspan "^color^">"^s^"</tspan>\n";
-               );
-               !res);
+            (* draw backfround rectangles before text *)
+            let _ = iteri
+              (fun i line ->
+                match get_word_bgcolor line with
+                  | None -> ()
+                  | Some color ->
+                    let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size (get_word_text line) in
+                    bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
+                      (position_x -. w /. 2. -. pad)
+                      (position_y +. (float i) *. delta_y +. pad)
+                      (w +. 2. *. pad)
+                      (delta_y +. 0. *. pad)
+                      color
+              ) lines in
 
-            bprintf buff "</text>\n"
-          )
-        | _ -> ()
-      ) graph.nodes;
+            (* draw text *)
+            let text_attribs = [
+              ("id", sprintf "subword__%s" w.input_id);
+              ("x", sprintf "%g" position_x);
+              ("y", sprintf "%g" position_y);
+              ("fill", w.forecolor);
+              ("font-size", string_of_int graph.subword_size);
+              ("font-family", graph.fontname);
+            ] @ base_text_attribs in
+
+            bprintf buff "<text %s>\n" (String.concat " " (List.map (fun (attrib,value) -> sprintf "%s=\"%s\"" attrib value) text_attribs));
+            bprintf buff "%s" (title (sprintf "subword__%s" w.input_id));
+            List.iter (span_line position_x delta_y) lines;
+            bprintf buff "</text>\n";
+          end
+      | _ -> ()
+    ) graph.nodes;
     Buffer.contents buff
 
   (* ----------------------------------------------------------------------------- *)
@@ -874,7 +925,6 @@ module Dep2pict = struct
           then
             begin
               let (width,ascent,descent) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size e.welabel in
-              let pad = 2. in
               let x = match e.welabel_align with
                 | 0 -> float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg
                 | 1 -> e.wex3
@@ -882,6 +932,7 @@ module Dep2pict = struct
                 | _ -> float_of_int (abs(truncate(e.wex3-.e.wex2)))/.2.+.(min e.wex3 e.wex2)+.e.welabel_offset_pos-.e.welabel_offset_neg in
               let y = e.wey2 -. 2. in
 
+              (* set text background color if needed *)
               (match e.webgcolor with
                 | "transparent" -> ()
                 | color ->
@@ -1289,8 +1340,8 @@ module Dep2pict = struct
         | Word word ->
           if (word.subword <> "")
           then (
-            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.original_subword in
-            let splitted = Str.split (Str.regexp "#") (svg_escape word.original_subword) in
+            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+            let splitted = Str.split (Str.regexp "#") (svg_escape word.subword) in
             if (List.length splitted > 1)
             then (min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.))
             else (min_height := max !min_height (word.wy+.h+.10.))
@@ -1364,7 +1415,7 @@ module Dep2pict = struct
                   if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-                    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w2.wy+.h+.4.)
@@ -1378,7 +1429,7 @@ module Dep2pict = struct
                   if (w1.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-                    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.1.)
                     else (w1.wy+.h+.3.)
@@ -1405,7 +1456,7 @@ module Dep2pict = struct
                   if (w1.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-                    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w1.wy+.h+.3.)
@@ -1416,7 +1467,7 @@ module Dep2pict = struct
                   if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-                    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w2.wy+.h+.4.)
@@ -1469,7 +1520,7 @@ module Dep2pict = struct
                   if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-                    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w2.wy+.h+.4.)
@@ -1483,7 +1534,7 @@ module Dep2pict = struct
                   if (w1.subword <> "")
                   then  (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-                    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.)
                     else (w1.wy+.h+.3.)
@@ -1510,7 +1561,7 @@ module Dep2pict = struct
                   if (w1.subword <> "")
                   then  (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
-                    let splitted = Str.split (Str.regexp "#") w1.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w1.wy+.h+.3.)
@@ -1521,7 +1572,7 @@ module Dep2pict = struct
                   if (w2.subword <> "")
                   then (
                     let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
-                    let splitted = Str.split (Str.regexp "#") w2.original_subword in
+                    let splitted = Str.split (Str.regexp "#") w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
                     else (w2.wy+.h+.4.)

@@ -104,7 +104,6 @@ module Dep2pict_Xml_Parser = struct
 		italic=try_get_bool_attribute child "italic" false;
 		bold=try_get_bool_attribute child "bold" false;
 		subword=try_get_str_attribute child "label" "";
-		original_subword=try_get_str_attribute child "label" "";
 		forecolor=try_get_str_attribute child "forecolor" "black";
 		subcolor= try_get_str_attribute child "subcolor" "black";
 		wnb_edges_left_top=0;
