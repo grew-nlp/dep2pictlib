@@ -187,7 +187,16 @@ module Dep2pict = struct
       (fun n ->
         match n with
           | Word word ->
-            let max_width = ref 0. in
+            let windex = word.windex in
+            let arity = Edges.fold 
+              (fun edge acc ->
+                match edge with 
+                  | Word_edge we when we.wefrom_node = windex || we.weto_node = windex -> acc+1
+                  | _ -> acc
+              ) graph.edges 0 in
+
+            let max_width = ref (graph.hspace *. (float arity)) in
+
             let lines = Str.split (Str.regexp "#") (svg_escape word.text) in
             let sublines = List.map get_word_text (Str.split (Str.regexp "#") (svg_escape word.subword)) in
             List.iter
@@ -1957,6 +1966,20 @@ module Dep2pict = struct
         svg
       )
 
+  let fromConllStringToSvgFile ?(infos=[]) input output =
+    let lines = Str.split (Str.regexp "\n") input in
+    handle
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = from_conll_lines ~infos lines in
+        let graph = proceed dep_string in
+        let (svg,width,height,_) = graph_to_svg graph in
+        let out = open_out output in
+        output_string out svg;
+        close_out out;
+        (width,height)
+      )
+
   let fromConllFileToSvgFile ?(debug=false) ?(infos=[]) input output =
     handle
       (fun () ->
@@ -1977,9 +2000,16 @@ module Dep2pict = struct
     output_string out dep_string;
     close_out out
 
-  let fromConllStringToDepString input =
+  let fromConllStringToDepString ?(infos=[]) input =
     let lines = Str.split (Str.regexp "\n") input in
-    from_conll_lines lines
+    from_conll_lines ~infos lines
+
+  let fromConllStringToDep ?(infos=[]) input output =
+    let lines = Str.split (Str.regexp "\n") input in
+    let dep_string = from_conll_lines ~infos lines in
+    let out = open_out output in
+    output_string out dep_string;
+    close_out out
 
   (*******************************************)
   (** TO PNG                                 *)
@@ -2025,6 +2055,11 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height)
 
+  let fromConllStringToPng ?(infos=[]) input output =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromConllStringToSvgFile ~infos input tmp_name in
+    svg_to_png tmp_name output;
+    (width,height)
 
   (*******************************************)
   (** TO PDF                                 *)
@@ -2068,6 +2103,15 @@ module Dep2pict = struct
   let fromConllFileToPdf ?(infos=[]) input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
     let (width,height) = fromConllFileToSvgFile ~infos input tmp_name in
+    close_out tmp_channel;
+    try
+      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
+      (width,height)
+    with err -> raise Rsvg_convert_unavailable
+
+  let fromConllStringToPdf ?(infos=[]) input output =
+    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
+    let (width,height) = fromConllStringToSvgFile ~infos input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
