@@ -965,7 +965,7 @@ module Dep2pict = struct
                 (title label_id)
                 (svg_escape e.welabel)
             end;
-          bprintf buff "<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" %s>%s</path>\n"
+          bprintf buff "<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M %s,%s %s,%s A 3 3 0 0 %s %s,%s L %s,%s A 3 3 0 0 %s %s,%s L %s,%s\" %s>%s</path>\n"
             (if e.weoriented then sprintf "marker-end:url(#markerendword_%i);" e.weindex else "")
             (match e.westyle with
               | "dot" -> "stroke-dasharray:1,1;"
@@ -974,10 +974,10 @@ module Dep2pict = struct
             e.wecolor
             (transform_float e.wex1) (transform_float e.wey1)
             (transform_float e.wex2) (transform_float (e.wey2+.4.))
-            (transform_float (e.wex2+.(1.*.sign))) (transform_float (e.wey2+.2.))
+            (if e.wex3 > e.wex2 then "1" else "0")
             (transform_float (e.wex2+.(3.*.sign))) (transform_float (e.wey2+.1.))
             (transform_float (e.wex3-.(3.*.sign))) (transform_float (e.wey3+.1.))
-            (transform_float (e.wex3-.(1.*.sign))) (transform_float (e.wey3+.2.))
+            (if e.wex3 > e.wex2 then "1" else "0")
             (transform_float e.wex3) (transform_float (e.wey3+.4.))
             (transform_float e.wex4) (transform_float e.wey4)
             (omo ())
@@ -1765,29 +1765,21 @@ module Dep2pict = struct
                 (svg_escape e.gelabel)
             end;
 
-          bprintf buff "<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M%s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s %s,%s\" %s>%s</path>\n"
+          bprintf buff "<path style=\"%s%s\" stroke=\"%s\" fill=\"none\" d=\"M %s,%s %s,%s A 3 3 0 0 %s %s,%s L %s,%s A 3 3 0 0 %s %s,%s L %s,%s\" %s>%s</path>\n"
             (if e.georiented then sprintf "marker-end:url(#markerendgroup_%i);" e.geindex else "")
             (match e.gestyle with
               | "dot" -> "stroke-dasharray:1,1;"
               | "dash" -> "stroke-dasharray:3,1;"
               | _ -> "")
             e.gecolor
-            (transform_float e.gex1)
-            (transform_float e.gey1)
-            (transform_float e.gex2 )
-            (transform_float (e.gey2+.4.))
-            (transform_float (e.gex2+.(1.*.sign)) )
-            (transform_float (e.gey2+.6.))
-            (transform_float (e.gex2+.(3.*.sign)) )
-            (transform_float (e.gey2+.7.))
-            (transform_float (e.gex3-.(3.*.sign)) )
-            (transform_float (e.gey3+.7.))
-            (transform_float (e.gex3-.(1.*.sign)) )
-            (transform_float (e.gey3+.6.))
-            (transform_float e.gex3 )
-            (transform_float (e.gey3+.4.))
-            (transform_float e.gex4)
-            (transform_float e.gey4)
+            (transform_float e.gex1) (transform_float e.gey1)
+            (transform_float e.gex2) (transform_float (e.gey2+.4.))
+            (if e.gex3 < e.gex2 then "1" else "0")
+            (transform_float (e.gex2+.(3.*.sign))) (transform_float (e.gey2+.7.))
+            (transform_float (e.gex3-.(3.*.sign))) (transform_float (e.gey3+.7.))
+            (if e.gex3 < e.gex2 then "1" else "0")
+            (transform_float e.gex3 ) (transform_float (e.gey3+.4.))
+            (transform_float e.gex4) (transform_float e.gey4)
             (omo ())
             (title path_id)
     ) edges2;
