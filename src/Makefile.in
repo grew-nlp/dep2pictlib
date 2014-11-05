@@ -67,5 +67,4 @@ dep2pict.cmx : dep2pict_types.cmx dep2pict_utils.cmx dep2pict_xmlparser.cmx depl
 
 clean:
 	rm -rf ../lib/
-	rm -rf ../bin/
 	rm -rf *.cmo *.out *.cmi *.mli deplex.ml deppars.ml *.cmxa *.a *.cmx *~ *.o *.cmx  *.cma test *.svg
