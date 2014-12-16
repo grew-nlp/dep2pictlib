@@ -514,8 +514,8 @@ module Dep2pict = struct
                  List.iter
                    (fun s ->
                      if !i = 0
-                     then (res := "<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n")
-                     else (res := !res^"<tspan x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
+                     then (res := "<tspan  x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\">"^s^"</tspan>\n")
+                     else (res := !res^"<tspan  x=\""^(transform_float (g.gx+.g.gwidth/.2.))^"\" dy=\""^(transform_float (h+.2.))^"\">"^s^"</tspan>\n");
                      incr i;
                    ) splitted;
                )
@@ -543,8 +543,8 @@ module Dep2pict = struct
     let span_line position_x delta_y line =
       let text = get_word_text line in
       match get_word_color line with
-        | None -> bprintf buff "<tspan x=\"%g\" dy=\"%g\">%s</tspan>\n" position_x delta_y text
-        | Some color -> bprintf buff "<tspan x=\"%g\" dy=\"%g\" fill=\"%s\">%s</tspan>\n" position_x delta_y color text in
+        | None -> bprintf buff "<tspan   x=\"%g\" dy=\"%g\">%s</tspan>\n" position_x delta_y text
+        | Some color -> bprintf buff "<tspan   x=\"%g\" dy=\"%g\" fill=\"%s\">%s</tspan>\n" position_x delta_y color text in
 
     Nodes.iter (function
       | Word w ->
@@ -1815,11 +1815,8 @@ module Dep2pict = struct
     bprintf buff "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n";
     bprintf buff "\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n";
     bprintf buff "<!-- Created with dep2pict %s -->\n" version;
-    bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" onload=\"init(evt)\" width=\"%s\" height=\"%s\">\n"
+    bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"%s\" height=\"%s\">\n"
       (transform_float(width*.scale)) (transform_float(height*.scale +. 2.));
-
-    bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"http://ajax.googleapis.com/ajax/libs/jquery/1.8.3/jquery.min.js\"></script>\n";
-    bprintf buff "<script type=\"text/ecmascript\" xlink:href=\"svg_cliquable.js\"></script>\n";
 
     bprintf buff "<rect x=\"0\" y=\"0\" width=\"%s\" height=\"%s\" style=\"fill:%s;fill-opacity:%s;\" />\n"
       (transform_float(width*.scale)) (transform_float(height*.scale +. 2.)) (graph.background) (transform_float graph.opacity);
