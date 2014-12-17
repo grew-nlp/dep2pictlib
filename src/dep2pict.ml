@@ -16,7 +16,8 @@ module Dep2pict = struct
 
   (** A global variable to record where is the leftmost highlighed part in the drawing (used in annot app) *)
   let leftmost_highlight = ref None
-  let update_leftmost_highlight new_value = match !leftmost_highlight with
+  let update_leftmost_highlight new_value =
+    match !leftmost_highlight with
     | None -> leftmost_highlight := Some new_value
     | Some old_value when new_value < old_value -> leftmost_highlight := Some new_value
     | _ -> ()
@@ -561,6 +562,7 @@ module Dep2pict = struct
               | None -> ()
               | Some color ->
                 let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size (get_word_text line) in
+                update_leftmost_highlight position_x;
                 bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
                   (position_x -. w /. 2. -. pad)
                   (position_y +. (float i) *. delta_y +. pad)
@@ -601,6 +603,7 @@ module Dep2pict = struct
                   | None -> ()
                   | Some color ->
                     let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size (get_word_text line) in
+                    update_leftmost_highlight position_x;
                     bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
                       (position_x -. w /. 2. -. pad)
                       (position_y +. (float i) *. delta_y +. pad)
