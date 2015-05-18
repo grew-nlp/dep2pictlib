@@ -11,9 +11,9 @@ dep2pict_global.cmx: dep2pict_types.cmx dep2pict_global.ml
 	$(OCAMLOPT) -c dep2pict_types.cmx dep2pict_global.ml
 
 font_utilities.cmo: font_utilities.ml
-	$(OCAMLC) -c $(CAIRO_BYTE) font_utilities.ml
+	$(OCAMLC) -c $(CAIRO_BYTE) $(CAMOMILE_BYTE) font_utilities.ml
 font_utilities.cmx: font_utilities.ml
-	$(OCAMLOPT) -c $(CAIRO_OPT) font_utilities.ml
+	$(OCAMLOPT) -c $(CAIRO_OPT) $(CAMOMILE_OPT) font_utilities.ml
 
 dep2pict_types.cmo : dep2pict_types.ml
 	$(OCAMLC) -c str.cma dep2pict_types.ml

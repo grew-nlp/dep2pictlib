@@ -76,7 +76,10 @@ if test "$config" = yes ; then
 	
 	AC_LIB_CHECKING(Cairo,cairo2,cairo2,cairo2,Cairo,"",true)
 	AC_SUBST(CAIRO_INCLUDE,$LIB_INCLUDE)
-	
+
+    AC_LIB_CHECKING(Camomile,camomile,camomile,camomile,"CamomileLibraryDefault","bigarray.cma",true)
+    AC_SUBST(CAMOMILE_INCLUDE,$LIB_INCLUDE)
+
 	AC_LIB_CHECKING(Log,log,log,log,Log,"",true)
 	AC_SUBST(LOG_INCLUDE,$LIB_INCLUDE)
 

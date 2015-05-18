@@ -1,4 +1,4 @@
-VERSION = 2.19.2
+VERSION = 2.20
 
 INSTALL_DIR = @OCAMLLIB@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -14,6 +14,10 @@ XML_LIGHT_OPT = $(XML_LIGHT_DIR) xml-light.cmxa
 ANSITERMINAL_DIR = @ANSITERMINAL_INCLUDE@
 ANSITERMINAL_BYTE = $(ANSITERMINAL_DIR) ANSITerminal.cma
 ANSITERMINAL_OPT = $(ANSITERMINAL_DIR) ANSITerminal.cmxa
+
+CAMOMILE_DIR = @CAMOMILE_INCLUDE@
+CAMOMILE_BYTE = $(CAMOMILE_DIR) camomile.cma
+CAMOMILE_OPT = $(CAMOMILE_DIR) camomile.cmxa
 
 LOG_DIR = @LOG_INCLUDE@
 LOG_BYTE = $(LOG_DIR) log.cma
@@ -56,6 +60,7 @@ infos:
 	@echo "ansiterminal         -> " $(ANSITERMINAL_DIR)
 	@echo "log                  -> " $(LOG_DIR)
 	@echo "cairo                -> " $(CAIRO_DIR)
+	@echo "CAMOMILE_DIR         -> " $(CAMOMILE_DIR)
 	@echo ""
 	@echo "byte compil flags    -> " $(BYTE_FLAGS)
 	@echo "native compil flags  -> " $(OPT_FLAGS)

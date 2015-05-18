@@ -56,6 +56,34 @@ module Dep2pict = struct
     else []
 
 
+  let replaces list text =
+    List.fold_left
+      (fun acc (regexp, replace) -> Str.global_replace (Str.regexp regexp) replace acc)
+      text list
+
+  (* TODO: move somewhere else *)
+  let foldi_left f init l =
+    fst
+      (List.fold_left
+   (fun (acc,i) elt -> (f i acc elt, i+1))
+   (init,0) l
+      )
+
+  let iteri fct =
+    let rec loop i = function
+      | [] -> ()
+      | h::t -> (fct i h); (loop (i+1) t)
+    in loop 0
+
+  let rec opt_map fct = function
+    | [] -> []
+    | h::t -> 
+    match (fct h) with
+    | Some x -> x::(opt_map fct t)
+    | None -> opt_map fct t
+
+
+
   (* ----------------------------------------------------------------------------- *)
   let label_spec conll_label =
     match Str.bounded_split (Str.regexp ":") conll_label 2 with
@@ -67,8 +95,13 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let parse_feat s =
     match Str.split (Str.regexp "=") s with
-      | [f;v] -> (f,v)
+      | ["_"] -> None
+      | [f;v] -> Some (f,v)
       | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
+
+  (* ----------------------------------------------------------------------------- *)
+  let protect s = replaces ["#", "__SHARP__"] s
+
 
   (* ----------------------------------------------------------------------------- *)
   let from_conll_lines ?(infos=[]) lines =
@@ -80,9 +113,7 @@ module Dep2pict = struct
       (fun line -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
         | [ num; phon; lem; pos; lpos; morph; _; _; _; _ ] ->
-          let fs = match morph with
-            | "_" -> []
-            | s -> List.map parse_feat (Str.split (Str.regexp "|") s) in
+          let fs = opt_map parse_feat (Str.split (Str.regexp "|") morph) in
 
           (* is the word semantically void -> red *)
           let color =
@@ -95,11 +126,11 @@ module Dep2pict = struct
           let b = Buffer.create 32 in
           List.iter
             (function
-              | "lemma" -> bprintf b "#%s" (if lem = "\"" then "\\\"" else lem)
-              | "pos" -> bprintf b "#%s" pos
-              | "lpos" ->  bprintf b "#%s" lpos
-              | "all" -> List.iter (fun (x,y) -> bprintf b "#%s=%s" x y) fs
-              | feat_name -> try bprintf b "#%s=%s" feat_name (List.assoc feat_name fs) with Not_found -> ()
+              | "lemma" -> bprintf b "#%s" (if lem = "\"" then "\\\"" else (protect lem))
+              | "pos" -> bprintf b "#%s" (protect pos)
+              | "lpos" ->  bprintf b "#%s" (protect lpos)
+              | "all" -> List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs
+              | feat_name -> try bprintf b "#%s=%s" feat_name (protect (List.assoc feat_name fs)) with Not_found -> ()
             ) infos;
           let subword = Buffer.contents b in
 
@@ -142,25 +173,6 @@ module Dep2pict = struct
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
-
-  let replaces list text =
-    List.fold_left
-      (fun acc (regexp, replace) -> Str.global_replace (Str.regexp regexp) replace acc)
-      text list
-
-  (* TODO: move somewhere else *)
-  let foldi_left f init l =
-    fst
-      (List.fold_left
-	 (fun (acc,i) elt -> (f i acc elt, i+1))
-	 (init,0) l
-      )
-
-  let iteri fct =
-    let rec loop i = function
-      | [] -> ()
-      | h::t -> (fct i h); (loop (i+1) t)
-    in loop 0
 
   let get_word_text s =
     match Str.split (Str.regexp ":[A-Z]:") s with
@@ -218,12 +230,12 @@ module Dep2pict = struct
             List.iter
               (fun s ->
                 let text = get_word_text s in
-                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size text ~bold:word.bold ~italic:word.italic in
+                let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size text ~bold:word.bold ~italic:word.italic in
                 max_width := max !max_width w;
               ) lines;
             List.iter
               (fun s ->
-                let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
+                let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size s in
                 (* printf "%s -> %f\n%!" s w; *)
                 max_width := max !max_width w;
               ) sublines;
@@ -596,7 +608,7 @@ module Dep2pict = struct
             let position_x = w.wx +. w.wwidth /. 2. in
             let position_y = w.wy in
 
-            (* draw backfround rectangles before text *)
+            (* draw background rectangles before text *)
             let _ = iteri
               (fun i line ->
                 match get_word_bgcolor line with
@@ -2124,4 +2136,39 @@ module Dep2pict = struct
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
       (width,height)
     with err -> raise Rsvg_convert_unavailable
+
+
+
+  (* New interface... ongoing work *)
+
+  type t = Dep2pict_types.graph
+
+  let from_dep (dep_string:string) : t  =
+    try
+      Dep2pict_global.reinit();
+      first_level_top_to_add := 0.;
+      let lexbuf =  Lexing.from_string dep_string in
+      let graph = Deppars.main Deplex.main lexbuf in
+      nodes_placement graph;
+      graph
+    with
+      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
+      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
+
+  let from_conll ?(infos=[]) (input : string) : t =
+    let lines = Str.split (Str.regexp "\n") input in
+    handle
+      (fun () ->
+        Dep2pict_global.reinit ();
+        let dep_string = from_conll_lines ~infos lines in
+        proceed dep_string
+      )
+
+
+  let size (graph : t) : (float*float) =
+    let (_,width,height,_) = graph_to_svg graph in (width, height)
+
+  let to_svg (graph : t) : string =
+    let (svg,width,height,_) = graph_to_svg graph in svg
+
 end
