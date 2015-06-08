@@ -1,17 +1,23 @@
+
+open Printf
 open Dep2pict_types
+
+let verbose = ref false
+let verb msg =
+  ksprintf (fun m -> if !verbose then printf "%s%!" m else ()) msg
 
 let transform_float strf = 
 	if (strf -. (float_of_int (int_of_float strf))) = 0. then
-		let s = (Printf.sprintf "%.0f" strf) in
+		let s = (sprintf "%.0f" strf) in
 		s
 	else
-		Str.global_replace (Str.regexp ",") "." (Printf.sprintf "%.5f" strf)
+		Str.global_replace (Str.regexp ",") "." (sprintf "%.5f" strf)
 
 
 (**
  Lecture d'un fichier texte
- @param patch le chemin d'acces au fichier a lire
- @return une chaine de caracteres représentant le contenu du fichier lu
+ @param path le chemin d'accès au fichier à lire
+ @return une chaine de caractères représentant le contenu du fichier lu
  *)
 let readFile path =
     let file = open_in path in

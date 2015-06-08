@@ -14,6 +14,10 @@ at_exit (Font_utilities.remove_tmp_file)
 
 module Dep2pict = struct
 
+  let set_verbose () = verbose := true
+
+  let load_special_chars = Special_chars.load
+
   (** A global variable to record where is the leftmost highlighed part in the drawing (used in annot app) *)
   let leftmost_highlight = ref None
   let update_leftmost_highlight new_value =
