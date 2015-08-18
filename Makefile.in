@@ -1,31 +1,20 @@
-
 all:
-	rm -rf lib
-	mkdir lib
-	make -C src all
+	@make -C src all
 
-include config/Makefile
+LIB_DEP = dep2pict.cma dep2pict.cmxa dep2pict.a dep2pict.cmi
 
+uninstall:
+	$(OCAMLFIND) remove dep2pict
 
-byte:
-	make -C src byte
-
-opt:
-	make -C src opt
+install: uninstall
+	cp META META_
+	sed -itmp "s|&VERSION&|$(VERSION)|g" META
+	rm -rf METAtmp
+	cd src && $(OCAMLFIND) install dep2pict ../META $(LIB_DEP)
+	mv META_ META
 
 tests:
 	make -C test
-
-clean:
-	make -C src clean
-	make -C test clean
-	rm -rf *.cmo *.out *.cmi *.mli deplex.ml deppars.ml *.cmxa *.a *.cmx *~ *.o *.cmx  *.cma *.svg
-	rm -rf doc/dev
-	rm -rf doc/*.html
-	rm -rf doc/*.css
-
-purge-makefile:
-	rm -rf Makefile src/Makefile test/Makefile gui/Makefile
 
 conf: config/configure.ac
 	cd config && rm -rf ac_lib_checking.*
@@ -35,18 +24,16 @@ conf: config/configure.ac
 	cd config && autoconf -o ../configure configure.ac
 	rm -rf config.status config.log autom4te.cache config/autom4te.cache
 
-install:
-	rm -f @OCAMLLIB@/dep2pict.a @OCAMLLIB@/dep2pict.cma @OCAMLLIB@/dep2pict.cmi @OCAMLLIB@/dep2pict.cmxa
-	cp lib/* @OCAMLLIB@/
-	mkdir -p $(DATA_DIR)
-	cp src/dtd.xml $(DATA_DIR)
+clean:
+	@make -C src clean
+	@make -C test clean
+	rm -f config.log confdefs.h config.status
 
-destroot:
-	mkdir -p $(DESTDIR)@OCAMLLIB@
-	cp lib/* $(DESTDIR)@OCAMLLIB@/
-	mkdir -p $(DESTDIR)$(DATA_DIR)
-	cp src/dtd.xml $(DESTDIR)$(DATA_DIR)
-
+purge: clean
+	rm -f config/Makefile
+	rm -f config/ac_lib_checking.m4
+	rm -f Makefile src/Makefile test/Makefile
+	rm -rf doc
 
 .PHONY: doc
 doc:
@@ -55,29 +42,4 @@ doc:
 	ocamldoc -html -d doc -I src/ src/dep2pict_types.ml src/dep2pict_utils.ml src/deppars.ml src/deplex.ml src/dep2svg.ml src/dep2png.ml src/dep2pict.ml
 	ocamldoc -html -d doc/ -I src/ src/dep2pict.ml
 
-
-
-################### Source package #############################################
-
-targz: clean conf
-	rm -rf libcaml-dep2pict-$(VERSION)
-	mkdir -p libcaml-dep2pict-$(VERSION)
-	cp -r src/ libcaml-dep2pict-$(VERSION)/
-	cp -r config/ libcaml-dep2pict-$(VERSION)/
-	cp -r test/ libcaml-dep2pict-$(VERSION)/
-	cp configure libcaml-dep2pict-$(VERSION)/
-	cp Makefile.in libcaml-dep2pict-$(VERSION)/
-	cp README libcaml-dep2pict-$(VERSION)/
-	tar -czvf packaging/libcaml-dep2pict-$(VERSION).tar.gz libcaml-dep2pict-$(VERSION)
-	rm -rf libcaml-dep2pict-$(VERSION)
-
-################### Portfile ###################################################
-
-portfile: targz
-	cd packaging && sh create_portfile.sh $(VERSION)
-
-################### Deb package ################################################
-
-pack_deb: targz
-	sh packaging/make_deb.sh $(VERSION) $(INSTALL_DIR) $(DATA_DIR) $(DOC_DIR)
-
+include config/Makefile

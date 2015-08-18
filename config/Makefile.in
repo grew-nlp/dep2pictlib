@@ -1,6 +1,6 @@
 VERSION = 2.21
 
-INSTALL_DIR = @OCAMLLIB@
+INSTALL_DIR = @prefix@@bindir@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
 DOC_DIR = @prefix@@docdir@libdep2pict/
 
@@ -41,29 +41,23 @@ WARNING = @WARNING@
 MESSAGE = @MESSAGE@
 INFO = @INFO@
 
-cleanup:
-	rm -rf *.cmo *.cmx *.cmi *.annot *.o *.*~
-
-purge:
-	rm -rf Makefile
-
 infos:
 	@echo ""
 	@echo "version              -> " $(VERSION)
 	@echo ""
 	@echo "prefix               -> " @prefix@
-	@echo "exec install dir     -> " $(INSTALL_DIR)
-	@echo "data install dir     -> " $(DATA_DIR)
-	@echo "doc install dir      -> " $(DOC_DIR)
+	@echo "INSTALL_DIR          -> " $(INSTALL_DIR)
+	@echo "DATA_DIR             -> " $(DATA_DIR)
+	@echo "DOC_DIR              -> " $(DOC_DIR)
 	@echo ""
-	@echo "xml-light            -> " $(XML_LIGHT_DIR)
-	@echo "ansiterminal         -> " $(ANSITERMINAL_DIR)
-	@echo "log                  -> " $(LOG_DIR)
-	@echo "cairo                -> " $(CAIRO_DIR)
+	@echo "XML_LIGHT_DIR        -> " $(XML_LIGHT_DIR)
+	@echo "ANSITERMINAL_DIR     -> " $(ANSITERMINAL_DIR)
+	@echo "LOG_DIR              -> " $(LOG_DIR)
+	@echo "CAIRO_DIR            -> " $(CAIRO_DIR)
 	@echo "CAMOMILE_DIR         -> " $(CAMOMILE_DIR)
 	@echo ""
-	@echo "byte compil flags    -> " $(BYTE_FLAGS)
-	@echo "native compil flags  -> " $(OPT_FLAGS)
+	@echo "BYTE_FLAGS           -> " $(BYTE_FLAGS)
+	@echo "OPT_FLAGS            -> " $(OPT_FLAGS)
 	@echo ""
 	@echo "OCAMLLIB             -> " $(OCAMLLIB)
 	@echo "OCAMLYACC            -> " $(OCAMLYACC)
@@ -77,5 +71,3 @@ infos:
 	@echo "MESSAGE              -> " $(MESSAGE)
 	@echo "INFO                 -> " $(INFO)
 	@echo ""
-	@echo "DATA_DIR             -> " $(DATA_DIR)
-
