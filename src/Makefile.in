@@ -1,66 +1,66 @@
-all: byte opt
+PP = -pp 'camlp4o pa_macro.cmo -DDATADIR=\"$(DATA_DIR)\" -DVERSION=\"$(VERSION)\"'
+
+OCAMLFLAGS= $(PP) \
+	str.cma bigarray.cma unix.cma -I +threads threads.cma dynlink.cma\
+	$(CAIRO_BYTE) $(CAMOMILE_BYTE) $(XML_LIGHT_BYTE) $(ANSITERMINAL_BYTE) $(LOG_BYTE)
+
+OCAMLOPTFLAGS= $(PP) \
+	str.cmxa bigarray.cmxa unix.cmxa -I +threads threads.cmxa dynlink.cmxa\
+	$(CAIRO_OPT) $(CAMOMILE_OPT) $(XML_LIGHT_OPT) $(ANSITERMINAL_OPT) $(LOG_OPT)
+
+TARGET = dep2pict.cmi dep2pict.cma dep2pict.cmxa
+TEST = test
+BASE = dep2pict_types dep2pict_utils font_utilities dep2pict_global deppars deplex dep2pict_xmlparser dep2pict
+CMO = $(BASE:%=%.cmo)
+CMX = $(BASE:%=%.cmx)
+
+all: $(TARGET)
+
+dep2pict.cmxa : $(CMX)
+	$(OCAMLOPT) -a -o $@ $(CMX)
+
+dep2pict.cma : $(CMO)
+	$(OCAMLC) -a -o $@ $(CMO)
 
 include ../config/Makefile
 
-byte : font_utilities.cmo dep2pict_types.cmo dep2pict_utils.cmo dep2pict_global.cmo dep2pict_xmlparser.cmo parslex dep2pict.cmo dep2pict.cma
-opt :  font_utilities.cmx dep2pict_types.cmx dep2pict_utils.cmx dep2pict_global.cmx dep2pict_xmlparser.cmx parslex_opt dep2pict.cmx dep2pict.cmxa 
-
-dep2pict_global.cmo: dep2pict_types.cmo dep2pict_global.ml
-	$(OCAMLC) -c dep2pict_types.cmo dep2pict_global.ml
-dep2pict_global.cmx: dep2pict_types.cmx dep2pict_global.ml
-	$(OCAMLOPT) -c dep2pict_types.cmx dep2pict_global.ml
-
-font_utilities.cmo: dep2pict_utils.cmo font_utilities.ml
-	$(OCAMLC) -c $(CAIRO_BYTE) $(CAMOMILE_BYTE) font_utilities.ml
-font_utilities.cmx: dep2pict_utils.cmx font_utilities.ml
-	$(OCAMLOPT) -c $(CAIRO_OPT) $(CAMOMILE_OPT) font_utilities.ml
-
-dep2pict_types.cmo : dep2pict_types.ml
-	$(OCAMLC) -c str.cma dep2pict_types.ml
-dep2pict_types.cmx : dep2pict_types.ml
-	$(OCAMLOPT) -c str.cmxa dep2pict_types.ml
-
-dep2pict_utils.cmo : dep2pict_types.cmo dep2pict_utils.ml
-	$(OCAMLC) -c str.cma dep2pict_types.cmo dep2pict_utils.ml
-dep2pict_utils.cmx : dep2pict_types.cmx dep2pict_utils.ml
-	$(OCAMLOPT) -c str.cmxa dep2pict_types.cmx dep2pict_utils.ml
-
-parslex : deplex.ml deppars.cmi deplex.cmo deppars.cmo
-parslex_opt : deplex.ml deppars.cmi deplex.cmx deppars.cmx
-
-dep2pict_xmlparser.cmo : dep2pict_xmlparser.ml
-	$(OCAMLC) -c -pp 'camlp4o pa_macro.cmo -DDATADIR=\"$(DATA_DIR)\"' $(XML_LIGHT_BYTE) dep2pict_xmlparser.ml
-dep2pict_xmlparser.cmx : dep2pict_xmlparser.ml
-	$(OCAMLOPT) -c -pp 'camlp4o pa_macro.cmo -DDATADIR=\"$(DATA_DIR)\"' $(XML_LIGHT_OPT) dep2pict_xmlparser.ml
-	$(OCAMLOPT) -o ../dep2pict_xmlparser_test str.cmxa $(XML_LIGHT_OPT) dep2pict_types.cmx dep2pict_utils.cmx dep2pict_global.cmx dep2pict_xmlparser.cmx
+# --------------------------------------------------------------------------
+# Specific rules
+SPECIFIC = deppars.ml deppars.mli deplex.ml
+deppars.ml : deppars.mly
+	$(MENHIR) --infer --ocamlc "$(OCAMLC) -c -I ." deppars.mly
+	@make deppars.cmi # force the build NOW
 
 deplex.ml : deplex.mll
 	$(OCAMLLEX) dep2pict_types.cmo deplex.mll
 
-deppars.cmi : dep2pict_types.cmo dep2pict_utils.cmo deppars.mly
-	$(MENHIR) --infer --ocamlc "$(OCAMLC) -c -I ." deppars.mly
-	$(OCAMLC) -c dep2pict_types.cmo dep2pict_utils.cmo deppars.mli
-deppars.cmo : dep2pict_types.cmo dep2pict_utils.cmo deppars.cmi
-	$(OCAMLC) -c dep2pict_types.cmo dep2pict_utils.cmo deplex.cmo deppars.ml
-deppars.cmx : deplex.cmx dep2pict_utils.cmx deppars.cmi
-	$(OCAMLOPT) -c dep2pict_types.cmx dep2pict_utils.cmx deplex.cmx deppars.ml
+# --------------------------------------------------------------------------
+# Common rules
+.SUFFIXES: .ml .mli .cmo .cmi .cmx
 
-deplex.cmo : deplex.ml
-	$(OCAMLC) -c dep2pict_types.cmo deplex.ml
-deplex.cmx : dep2pict_types.cmx deplex.ml
-	$(OCAMLOPT) -c dep2pict_types.cmx deplex.ml
+.ml.cmo:
+	$(OCAMLC) $(OCAMLFLAGS) -c $<
 
+.mli.cmi:
+	$(OCAMLC) $(OCAMLFLAGS) -c $<
 
-dep2pict.cmo : dep2pict_types.cmo dep2pict_utils.cmo font_utilities.cmo deplex.cmo deppars.cmo dep2pict.ml
-	$(OCAMLC) -c -pp 'camlp4o pa_macro.cmo -DVERSION=\"$(VERSION)\"' sys.cma $(XML_LIGHT_BYTE) $(LOG_BYTE) dep2pict_types.cmo dep2pict_utils.cmo dep2pict_xmlparser.cmo deplex.cmo deppars.cmo dep2pict.ml
-dep2pict.cmx : dep2pict_types.cmx dep2pict_utils.cmx font_utilities.cmx dep2pict_xmlparser.cmx deplex.cmx deppars.cmx dep2pict.ml
-	$(OCAMLOPT) -c -pp 'camlp4o pa_macro.cmo -DVERSION=\"$(VERSION)\"' $(XML_LIGHT_OPT) $(LOG_OPT)dep2pict_types.cmx dep2pict_utils.cmx dep2pict_xmlparser.cmx deplex.cmx deppars.cmx dep2pict.ml
+.ml.cmx:
+	$(OCAMLOPT) $(OCAMLOPTFLAGS) -c $<
 
-dep2pict.cma : dep2pict_types.cmo dep2pict_utils.cmo parslex dep2pict.cmo dep2pict_xmlparser.cmo 
-	$(OCAMLC) -a -o dep2pict.cma $(CAIRO_BYTE) dep2pict_types.cmo dep2pict_utils.cmo font_utilities.cmo dep2pict_global.cmo dep2pict_xmlparser.cmo deplex.cmo deppars.cmo dep2pict.cmo
-
-dep2pict.cmxa : dep2pict_types.cmx dep2pict_utils.cmx parslex dep2pict_xmlparser.cmx dep2pict.cmx
-	$(OCAMLOPT) -a -o dep2pict.cmxa $(CAIRO_DIR) dep2pict_types.cmx dep2pict_utils.cmx font_utilities.cmx dep2pict_global.cmx dep2pict_xmlparser.cmx deplex.cmx deppars.cmx dep2pict.cmx 
-
+# Clean up
 clean:
-	rm -rf *.cmo *.out *.cmi *.mli deplex.ml deppars.ml *.cmxa *.a *.cmx *~ *.o *.cmx  *.cma test *.svg
+	rm -f $(TARGET) $(TEST) $(SPECIFIC)
+	rm -f *.cm[iox] *.[ao] *.annot
+	rm -f .depend
+
+purge:
+	rm -f Makefile
+	rm -rf doc
+
+# Dependencies
+depend: .depend
+
+.depend:
+	$(OCAMLDEP) $(PP) $(INCLUDES) *.mli *.ml > .depend
+
+-include .depend

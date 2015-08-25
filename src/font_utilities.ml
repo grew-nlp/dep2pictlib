@@ -59,17 +59,6 @@ module Font_utilities = struct
         (ext.Cairo.width,ext2.Cairo.ascent,ext2.Cairo.descent)
       end
 
-  (* "été" --> [| 2; 3; 5 |] *)
-  let build_offset s =
-    let ulen = UTF8.length s in
-    let array = Array.make ulen 0 in
-    let index = ref 0 in
-    for i = 0 to ulen-1 do
-      index := UTF8.next s !index;
-      array.(i) <- !index
-    done;
-  array
-
   let alternate_dim ?(bold=false) ?(italic=false) fontname font_size text =
     let default_size = match get_text_dimension_aux ~bold ~italic fontname font_size "X" with (x,_,_) -> 1.5 *. x in
     verb "default_size=%f\n%!" default_size;
@@ -79,19 +68,8 @@ module Font_utilities = struct
       then default_size
       else get_width ~bold ~italic fontname font_size (UTF8.init 1 (fun _ -> uchar)) in
 
-    (*  build the array of UTF8 position in the string *)
-    let arr = build_offset text in
-
-    let ch = UTF8.look text 0 in
-    let size = ref (size_uchar ch) in
-
-    Array.iter 
-      (fun pos -> 
-        if pos < String.length text
-        then
-          let ch = UTF8.look text pos in
-          size := !size +. (size_uchar ch)
-      ) arr;
+    let size = ref 0. in
+    UTF8.iter (fun ch -> size := !size +. (size_uchar ch)) text;
     !size
 
   let get_text_dimension ?(bold=false) ?(italic=false) fontname font_size (text : string) =

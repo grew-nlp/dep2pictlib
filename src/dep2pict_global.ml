@@ -46,7 +46,7 @@ let graph = ref {
 	margin_right=10.; 
 	margin_top=10.; 
 	word_size=12;
-	fontname="Monospace";
+	fontname="Verdana";
 }
 
 let word = ref {
@@ -174,7 +174,7 @@ let reinit() =
 		margin_right=10.; 
 		margin_top=10.; 
 		word_size=12;
-		fontname="Monospace";
+		fontname="Verdana";
 	};
 	word := {
   input_id="Unset";

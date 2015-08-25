@@ -211,7 +211,7 @@ let graph = ref {
   margin_right=10.; 
   margin_top=10.; 
   word_size=12;
-  fontname="Monospace";
+  fontname="Verdana";
 }
 
 module Edges2 = Set.Make (struct

@@ -28,7 +28,7 @@ module Dep2pict_Xml_Parser = struct
       margin_right=10.; 
       margin_top=10.; 
       word_size=12;
-      fontname="Monospace";
+      fontname="Verdana";
     } in
 
     let current_node = ref (Xml.PCData "") in

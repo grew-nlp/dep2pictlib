@@ -1,4 +1,5 @@
 all:
+	@make -C src depend
 	@make -C src all
 
 LIB_DEP = dep2pict.cma dep2pict.cmxa dep2pict.a dep2pict.cmi

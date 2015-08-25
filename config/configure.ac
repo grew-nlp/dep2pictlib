@@ -66,6 +66,12 @@ if test "$config" = yes ; then
 	fi
 	AC_SUBST(OCAMLFIND)
 	
+    AC_PATH_PROG(OCAMLDEP,ocamldep.opt ocamldep,no)
+    if test "$OCAMLDEP" = no ; then
+        AC_MSG_ERROR(Cannot find ocamldep)
+    fi
+    AC_SUBST(OCAMLDEP)
+
 	m4_include(ac_lib_checking.m4)
 
 	AC_LIB_CHECKING(Xml-light,xml-light,xml-light,xml-light,XmlParser,"",true)

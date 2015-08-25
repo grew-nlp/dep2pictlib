@@ -1,4 +1,4 @@
-VERSION = 2.21
+VERSION = 2.22
 
 INSTALL_DIR = @prefix@@bindir@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/
@@ -33,6 +33,7 @@ OCAMLLIB = @OCAMLLIB@
 OCAMLYACC = @OCAMLYACC@
 OCAMLLEX = @OCAMLLEX@
 OCAMLFIND = @OCAMLFIND@
+OCAMLDEP = @OCAMLDEP@
 MENHIR = @MENHIR@
 RSVG_CONVERT = @RSVG_CONVERT@
 
@@ -64,6 +65,7 @@ infos:
 	@echo "OCAMLLEX             -> " $(OCAMLLEX)
 	@echo "MENHIR               -> " $(MENHIR)
 	@echo "OCAMLFIND            -> " $(OCAMLFIND)
+	@echo "OCAMLDEP             -> " $(OCAMLDEP)
 	@echo "RSVG_CONVERT         -> " $(RSVG_CONVERT)
 	@echo ""
 	@echo "DEBUG                -> " $(DEBUG)

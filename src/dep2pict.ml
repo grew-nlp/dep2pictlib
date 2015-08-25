@@ -27,13 +27,20 @@ module Dep2pict = struct
     | _ -> ()
 
   exception Parse_error of ((int*string) list)
-  exception Cant_find_index_for_edge of string
   exception Loop_in_dep of string
   exception Unknown_index of string
-  exception Rsvg_unavailable
-  exception Rsvg_convert_unavailable
   exception Id_already_in_use_ of string
   exception Conll_format of string
+  exception Rsvg_convert_unavailable
+
+  let handle fct =
+    try fct () with
+      | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
+      | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
+      | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
+      | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
+      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
+      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
 
   (* the code to add in svg item to react "on mouse over" when svg is produced with debug option *)
   let omo () =
@@ -79,6 +86,12 @@ module Dep2pict = struct
       | h::t -> (fct i h); (loop (i+1) t)
     in loop 0
 
+  let mapi fct =
+    let rec loop i = function
+      | [] -> []
+      | h::t -> (fct i h) :: (loop (i+1) t)
+    in loop 0
+
   let rec opt_map fct = function
     | [] -> []
     | h::t -> 
@@ -106,20 +119,19 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces ["#", "__SHARP__"] s
 
-
   (* ----------------------------------------------------------------------------- *)
-  let from_conll_lines ?(infos=[]) lines =
+  let from_conll_lines lines =
     let buff = Buffer.create 32 in
     bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
 
     bprintf buff "[WORDS] {\n";
     List.iter
-      (fun line -> match Str.split (Str.regexp "\t") line with
+      (fun (num,line) -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
-        | [ num; phon; lem; pos; lpos; morph; _; _; _; _ ] ->
+        | [ num; phon; lem; cat; pos; morph; _; _; _; _ ] ->
           let fs = opt_map parse_feat (Str.split (Str.regexp "|") morph) in
 
-          (* is the word semantically void -> red *)
+          (* DS specific: is the word semantically void -> red *)
           let color =
             try
               if List.assoc "void" fs = "y"
@@ -128,14 +140,24 @@ module Dep2pict = struct
             with Not_found -> None in
 
           let b = Buffer.create 32 in
-          List.iter
-            (function
-              | "lemma" -> bprintf b "#%s" (if lem = "\"" then "\\\"" else (protect lem))
-              | "pos" -> bprintf b "#%s" (protect pos)
-              | "lpos" ->  bprintf b "#%s" (protect lpos)
-              | "all" -> List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs
-              | feat_name -> try bprintf b "#%s=%s" feat_name (protect (List.assoc feat_name fs)) with Not_found -> ()
-            ) infos;
+
+            (* add lemma (CONLL field 3) to the buffer *)
+            begin
+              match lem with
+              | "_" -> ()
+              | "\"" -> bprintf b "#\\\""
+              | _ -> bprintf b "#%s" (protect lem)
+            end;
+
+            (* add cat (CONLL field 4) to the buffer *)
+            bprintf b "#%s" (protect cat);
+
+            (* add pos (CONLL field 5) to the buffer *)
+            bprintf b "#pos=%s" (protect pos);
+
+            (* add all other features (CONLL field 6) *)
+            List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs;
+
           let subword = Buffer.contents b in
 
           bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
@@ -143,37 +165,39 @@ module Dep2pict = struct
             (if phon = "\"" then "\\\"" else phon)
             subword
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
-        | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
+        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" num (List.length l)))
 
       ) lines;
     bprintf buff "}\n";
 
     bprintf buff "[EDGES] {\n";
     List.iter
-      (fun line -> match Str.split (Str.regexp "\t") line with
+      (fun (num_line, line) -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
         | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
           begin
-            try
-              let gov_labs = List.combine (Str.split (Str.regexp "|") govs) (Str.split (Str.regexp "|") dep_labs) in
-              List.iter
-                (fun (gov, dep_lab) ->
-                  if gov <> "0"
-                  then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
-                ) gov_labs;
-            with Invalid_argument "List.combine" -> raise (Conll_format (sprintf "diff numbers of governors dans labels in line '%s'" line))
+            let gov_list = Str.split (Str.regexp "|") govs
+            and lab_list = Str.split (Str.regexp "|") dep_labs in
+              try
+                let gov_labs = List.combine gov_list lab_list in
+                  List.iter
+                  (fun (gov, dep_lab) ->
+                    if gov <> "0"
+                    then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
+                  ) gov_labs;
+              with Invalid_argument "List.combine" -> 
+                raise (Conll_format (sprintf "[line %d] %d governors and %d labels. They must be equal" num_line (List.length gov_list) (List.length lab_list)))
           end
-        | _ -> raise (Conll_format (sprintf "illegal CONLL line '%s'" line))
+        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" num_line (List.length l)))
       ) lines;
     bprintf buff "}\n";
 
     Buffer.contents buff
 
   (* ----------------------------------------------------------------------------- *)
-  let from_conll_file ?(infos=[]) input_file =
+  let from_conll_file input_file =
     let lines = Dep2pict_utils.read_lines input_file in
-    from_conll_lines ~infos lines
-
+    from_conll_lines lines
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
@@ -1857,13 +1881,6 @@ module Dep2pict = struct
   (*******************************************)
   (** TO SVG                                 *)
   (*******************************************)
-  let handle svg_fct =
-    try svg_fct () with
-      | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-      | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-      | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-      | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-
   let fromXmlFileToSvgFile ?(debug=false) input output n =
     handle
       (fun () ->
@@ -1879,8 +1896,8 @@ module Dep2pict = struct
         (width,height)
       )
 
-  let fromDepFileToSvgFile ?(debug=false) input output =
-    handle
+  let fromDepFileToSvgFile ?(debug=false) input output = failwith "DEPRECATED"
+(*     handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
@@ -1892,6 +1909,7 @@ module Dep2pict = struct
         close_out out;
         (width,height)
       )
+ *)
 
   let fromXmlFileToSvgString ?(debug=false) input n =
     handle
@@ -1978,23 +1996,25 @@ module Dep2pict = struct
         svg
       )
 
-  let fromConllStringToSvgString ?(infos=[]) input =
+  let fromConllStringToSvgString input =
     let lines = Str.split (Str.regexp "\n") input in
+    let num_lines = mapi (fun i l -> (i+1,l)) lines in
     handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines ~infos lines in
+        let dep_string = from_conll_lines num_lines in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         svg
       )
 
-  let fromConllStringToSvgFile ?(infos=[]) input output =
+  let fromConllStringToSvgFile input output =
     let lines = Str.split (Str.regexp "\n") input in
+    let num_lines = mapi (fun i l -> (i+1,l)) lines in
     handle
       (fun () ->
         Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines ~infos lines in
+        let dep_string = from_conll_lines num_lines in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         let out = open_out output in
@@ -2003,12 +2023,12 @@ module Dep2pict = struct
         (width,height)
       )
 
-  let fromConllFileToSvgFile ?(debug=false) ?(infos=[]) input output =
+  let fromConllFileToSvgFile ?(debug=false) input output =
     handle
       (fun () ->
         Dep2pict_global.debug := debug;
         Dep2pict_global.reinit ();
-        let dep_string = from_conll_file ~infos input in
+        let dep_string = from_conll_file input in
         let graph = proceed dep_string in
         let (svg,width,height,_) = graph_to_svg graph in
         let out = open_out output in
@@ -2017,19 +2037,21 @@ module Dep2pict = struct
         (width,height)
       )
 
-  let fromConllFileToDep ?(infos=[]) input output =
-    let dep_string = from_conll_file ~infos input in
+  let fromConllFileToDep input output =
+    let dep_string = from_conll_file input in
     let out = open_out output in
     output_string out dep_string;
     close_out out
 
-  let fromConllStringToDepString ?(infos=[]) input =
+  let fromConllStringToDepString input =
     let lines = Str.split (Str.regexp "\n") input in
-    from_conll_lines ~infos lines
+    let num_lines = mapi (fun i l -> (i+1,l)) lines in
+    from_conll_lines num_lines
 
-  let fromConllStringToDep ?(infos=[]) input output =
+  let fromConllStringToDep input output =
     let lines = Str.split (Str.regexp "\n") input in
-    let dep_string = from_conll_lines ~infos lines in
+    let num_lines = mapi (fun i l -> (i+1,l)) lines in
+    let dep_string = from_conll_lines num_lines in
     let out = open_out output in
     output_string out dep_string;
     close_out out
@@ -2072,15 +2094,15 @@ module Dep2pict = struct
     svg_to_png tmp_name output;
     (width,height,highlight_position)
 
-  let fromConllFileToPng ?(infos=[]) input output =
+  let fromConllFileToPng input output =
     let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~infos input tmp_name in
+    let (width,height) = fromConllFileToSvgFile input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
-  let fromConllStringToPng ?(infos=[]) input output =
+  let fromConllStringToPng input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllStringToSvgFile ~infos input tmp_name in
+    let (width,height) = fromConllStringToSvgFile input tmp_name in
     svg_to_png tmp_name output;
     (width,height)
 
@@ -2123,18 +2145,18 @@ module Dep2pict = struct
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromConllFileToPdf ?(infos=[]) input output =
+  let fromConllFileToPdf input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile ~infos input tmp_name in
+    let (width,height) = fromConllFileToSvgFile input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
       (width,height)
     with err -> raise Rsvg_convert_unavailable
 
-  let fromConllStringToPdf ?(infos=[]) input output =
+  let fromConllStringToPdf input output =
     let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllStringToSvgFile ~infos input tmp_name in
+    let (width,height) = fromConllStringToSvgFile input tmp_name in
     close_out tmp_channel;
     try
       let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
@@ -2147,32 +2169,59 @@ module Dep2pict = struct
 
   type t = Dep2pict_types.graph
 
-  let from_dep (dep_string:string) : t  =
-    try
+
+  let from_dep ~dep =
+    handle (fun () ->
       Dep2pict_global.reinit();
       first_level_top_to_add := 0.;
-      let lexbuf =  Lexing.from_string dep_string in
+      let lexbuf = Lexing.from_string dep in
       let graph = Deppars.main Deplex.main lexbuf in
       nodes_placement graph;
       graph
-    with
-      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
-      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
+    )
 
-  let from_conll ?(infos=[]) (input : string) : t =
-    let lines = Str.split (Str.regexp "\n") input in
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines ~infos lines in
-        proceed dep_string
-      )
+  let load_dep ~filename = from_dep (Dep2pict_utils.readFile filename)
 
+  let from_conll ~conll =
+    handle (fun () ->
+      let lines = Str.split (Str.regexp "\n") conll in
+      let num_lines = mapi (fun i l -> (i+1,l)) lines in
+      let dep_string = from_conll_lines num_lines in
+      from_dep dep_string
+    )
 
-  let size (graph : t) : (float*float) =
-    let (_,width,height,_) = graph_to_svg graph in (width, height)
+  let load_conll ~filename =
+    handle (fun () ->
+      let lines = Dep2pict_utils.read_lines filename in
+      let dep = from_conll_lines lines in
+      from_dep dep
+    )
 
-  let to_svg (graph : t) : string =
-    let (svg,width,height,_) = graph_to_svg graph in svg
+  let size_svg graph = let (_,width,height,_) = graph_to_svg graph in (width, height)
+
+  let to_svg graph = let (svg,_,_,_) = graph_to_svg graph in svg
+
+  let save_svg ~filename graph = Dep2pict_utils.save ~filename (to_svg graph)
+
+  let save_pdf ~filename graph =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    save_svg ~filename:tmp_name graph;
+    match Sys.command ("rsvg-convert -f pdf -o "^filename^" "^tmp_name) with
+    | 0 -> ()
+    | _ -> raise Rsvg_convert_unavailable
+
+  let save_png ~filename graph =
+    let tmp_name = Filename.temp_file "tmp" "svg" in
+    save_svg ~filename:tmp_name graph;
+    match Sys.command ("rsvg-convert -f png -o "^filename^" "^tmp_name) with
+    | 0 -> ()
+    | _ -> raise Rsvg_convert_unavailable
+
+  let conll_to_dep ~conll =
+    handle (fun () ->
+      let lines = Str.split (Str.regexp "\n") conll in
+      let num_lines = mapi (fun i l -> (i+1,l)) lines in
+      from_conll_lines num_lines
+    )
 
 end

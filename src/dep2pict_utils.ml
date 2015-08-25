@@ -36,14 +36,21 @@ let read_lines file =
   (match input_byte ch with 239 -> seek_in ch 3 | _ -> seek_in ch 0);
 
   let res = ref [] in
+  let num = ref 0 in
   try
     while true do
       let next = input_line ch in 
+      incr num;
       if next = "" 
       then ()
-      else res := next :: !res
+      else res := (!num, next) :: !res
     done; assert false
   with End_of_file -> close_in ch; List.rev !res
+
+let save ~filename text =
+  let out = open_out filename in
+   output_string out text;
+   close_out out
 
    
 let abs_f f = if (f>0.) then f else -1.*.f
