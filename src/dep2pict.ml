@@ -8,7 +8,6 @@ open Sys
 open Dep2pict_types
 open Dep2pict_utils
 open Font_utilities
-open Dep2pict_xmlparser;;
 
 at_exit (Font_utilities.remove_tmp_file)
 
@@ -1882,306 +1881,16 @@ module Dep2pict = struct
     bprintf buff "%s\n" edges2;
     bprintf buff "</g>\n";
     bprintf buff "</svg>\n";
-    (
-      Buffer.contents buff,
-      width*.scale,
-      height*.scale +. 2.,
-      (match !leftmost_highlight with None -> None | Some v -> Some (v *. scale))
-    )
-
-  (* ----------------------------------------------------------------------------- *)
-  (*******************************************)
-  (** TO SVG                                 *)
-  (*******************************************)
-  let fromXmlFileToSvgFile ?(debug=false) input output n =
-    handle
-      (fun () ->
-        Dep2pict_global.debug := debug;
-        Dep2pict_global.reinit ();
-        let xml_string = Dep2pict_utils.readFile input in
-        let graph = Dep2pict_Xml_Parser.parse xml_string n in
-        nodes_placement graph;
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
-
-  let fromDepFileToSvgFile ?(debug=false) input output = failwith "DEPRECATED"
-(*     handle
-      (fun () ->
-        Dep2pict_global.debug := debug;
-        Dep2pict_global.reinit ();
-        let dep_string = Dep2pict_utils.readFile input in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
- *)
-
-  let fromXmlFileToSvgString ?(debug=false) input n =
-    handle
-      (fun () ->
-        Dep2pict_global.debug := debug;
-        Dep2pict_global.reinit ();
-        let xml_string = Dep2pict_utils.readFile input in
-        let graph = Dep2pict_Xml_Parser.parse xml_string n in
-        nodes_placement graph;
-        let (svg,width,height,_) = graph_to_svg graph in
-        svg
-      )
-
-  let fromDepFileToSvgString input =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = Dep2pict_utils.readFile input in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        svg
-      )
-
-  let fromXmlStringToSvgFile ?scale input output n =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let pre_graph = Dep2pict_Xml_Parser.parse input n in
-        let graph =
-          match scale with
-            | None -> pre_graph
-            | Some s -> { pre_graph with scale = s } in
-        nodes_placement graph;
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
-
-  let fromDepStringToSvgFile input output =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = input in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
-
-  let fromDepStringToSvgFile_with_pos input output =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = input in
-        let graph = proceed dep_string in
-        let (svg,width,height,highlight_position) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height,highlight_position)
-      )
-
-  let fromXmlStringToSvgString input output n =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let graph = Dep2pict_Xml_Parser.parse input n in
-        nodes_placement graph;
-        let (svg,width,height,_) = graph_to_svg graph in
-        svg
-      )
-
-  let fromDepStringToSvgString input =
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = input in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        svg
-      )
-
-  let fromConllStringToSvgString input =
-    let lines = Str.split (Str.regexp "\n") input in
-    let num_lines = mapi (fun i l -> (i+1,l)) lines in
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines num_lines in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        svg
-      )
-
-  let fromConllStringToSvgFile input output =
-    let lines = Str.split (Str.regexp "\n") input in
-    let num_lines = mapi (fun i l -> (i+1,l)) lines in
-    handle
-      (fun () ->
-        Dep2pict_global.reinit ();
-        let dep_string = from_conll_lines num_lines in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
-
-  let fromConllFileToSvgFile ?(debug=false) input output =
-    handle
-      (fun () ->
-        Dep2pict_global.debug := debug;
-        Dep2pict_global.reinit ();
-        let dep_string = from_conll_file input in
-        let graph = proceed dep_string in
-        let (svg,width,height,_) = graph_to_svg graph in
-        let out = open_out output in
-        output_string out svg;
-        close_out out;
-        (width,height)
-      )
-
-  let fromConllFileToDep input output =
-    let dep_string = from_conll_file input in
-    let out = open_out output in
-    output_string out dep_string;
-    close_out out
-
-  let fromConllStringToDepString input =
-    let lines = Str.split (Str.regexp "\n") input in
-    let num_lines = mapi (fun i l -> (i+1,l)) lines in
-    from_conll_lines num_lines
-
-  let fromConllStringToDep input output =
-    let lines = Str.split (Str.regexp "\n") input in
-    let num_lines = mapi (fun i l -> (i+1,l)) lines in
-    let dep_string = from_conll_lines num_lines in
-    let out = open_out output in
-    output_string out dep_string;
-    close_out out
-
-  (*******************************************)
-  (** TO PNG                                 *)
-  (*******************************************)
-  let svg_to_png svg png =
-    let command = sprintf "rsvg-convert -f png -o %s %s" png svg in
-    try ignore (Sys.command command)
-    with _ -> Log.fcritical "[Dep2pict] BUG: fails to execute command \"%s\"" command
-
-  let fromXmlFileToPng input output n =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromXmlFileToSvgFile input tmp_name n in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  let fromDepFileToPng input output =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromDepFileToSvgFile input tmp_name in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  let fromXmlStringToPng ?scale input output n =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromXmlStringToSvgFile ?scale input tmp_name n in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  let fromDepStringToPng input output =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromDepStringToSvgFile input tmp_name in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  let fromDepStringToPng_with_pos input output =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height,highlight_position) = fromDepStringToSvgFile_with_pos input tmp_name in
-    svg_to_png tmp_name output;
-    (width,height,highlight_position)
-
-  let fromConllFileToPng input output =
-    let tmp_name = Filename.temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile input tmp_name in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  let fromConllStringToPng input output =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllStringToSvgFile input tmp_name in
-    svg_to_png tmp_name output;
-    (width,height)
-
-  (*******************************************)
-  (** TO PDF                                 *)
-  (*******************************************)
-  let fromXmlFileToPdf input output n =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromXmlFileToSvgFile input tmp_name n in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
-  let fromDepFileToPdf input output =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromDepFileToSvgFile input tmp_name in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
-  let fromXmlStringToPdf ?scale input output n =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromXmlStringToSvgFile ?scale input tmp_name n in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
-  let fromDepStringToPdf input output =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromDepStringToSvgFile input tmp_name in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
-  let fromConllFileToPdf input output =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllFileToSvgFile input tmp_name in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
-  let fromConllStringToPdf input output =
-    let (tmp_name,tmp_channel) = Filename.open_temp_file "tmp" "svg" in
-    let (width,height) = fromConllStringToSvgFile input tmp_name in
-    close_out tmp_channel;
-    try
-      let _ = Sys.command ("rsvg-convert -f pdf -o "^output^" "^tmp_name) in
-      (width,height)
-    with err -> raise Rsvg_convert_unavailable
-
+    (Buffer.contents buff, (match !leftmost_highlight with None -> None | Some v -> Some (v *. scale)))
 
 
   (* New interface... ongoing work *)
 
   type t = Dep2pict_types.graph
 
-  let highlight_shift () = !leftmost_highlight
+  let shift = ref None
+
+  let highlight_shift () = !shift
 
   let from_dep ~dep =
     handle (fun () ->
@@ -2210,9 +1919,9 @@ module Dep2pict = struct
       from_dep dep
     )
 
-  let size_svg graph = let (_,width,height,_) = graph_to_svg graph in (width, height)
-
-  let to_svg graph = let (svg,_,_,_) = graph_to_svg graph in svg
+  let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
+    shift := new_shift;
+    svg
 
   let save_svg ~filename graph = Dep2pict_utils.save ~filename (to_svg graph)
 

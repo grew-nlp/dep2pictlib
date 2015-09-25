@@ -1,4 +1,4 @@
-VERSION = 2.23
+VERSION = 2.23.1
 
 INSTALL_DIR = @prefix@@bindir@
 DATA_DIR = @prefix@@datarootdir@/libdep2pict/

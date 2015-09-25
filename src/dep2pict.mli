@@ -16,8 +16,6 @@ module Dep2pict : sig
 
   val from_conll : conll:string -> t
   val load_conll : filename:string -> t
-
-  val size_svg : t -> float * float
   val to_svg : t -> string
   val save_svg : filename:string -> t -> unit
 

@@ -10,7 +10,7 @@ OCAMLOPTFLAGS= $(PP) \
 
 TARGET = dep2pict.cmi dep2pict.cma dep2pict.cmxa
 TEST = test
-BASE = dep2pict_types dep2pict_utils font_utilities dep2pict_global deppars deplex dep2pict_xmlparser dep2pict
+BASE = dep2pict_types dep2pict_utils font_utilities dep2pict_global deppars deplex dep2pict
 CMO = $(BASE:%=%.cmo)
 CMX = $(BASE:%=%.cmx)
 
