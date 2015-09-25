@@ -23,7 +23,6 @@ let readFile path =
     let file = open_in path in
     (* Récupère la taille du fichie pour fixer plus tard la taille de la sortie *)
     let fileSize = in_channel_length file in
-
     let output_string = String.create fileSize in
     really_input file output_string 0 fileSize;
     close_in file;

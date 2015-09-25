@@ -27,49 +27,6 @@ module Dep2pict : sig
 
   val conll_to_dep : conll:string -> string
 
-
-
-(* old interface to be removed *)
-
-    val graph_to_svg :
-      Dep2pict_types.graph -> string * float * float * float option
-    val fromXmlFileToSvgFile :
-      ?debug:bool -> string -> string -> int -> float * float
-    val fromDepFileToSvgFile : ?debug:bool -> 'a -> 'b -> 'c
-    val fromXmlFileToSvgString : ?debug:bool -> string -> int -> string
-    val fromDepFileToSvgString : string -> string
-    val fromXmlStringToSvgFile :
-      ?scale:int -> string -> string -> int -> float * float
-    val fromDepStringToSvgFile : string -> string -> float * float
-    val fromDepStringToSvgFile_with_pos :
-      string -> string -> float * float * float option
-    val fromXmlStringToSvgString : string -> 'a -> int -> string
-    val fromDepStringToSvgString : string -> string
-    val fromConllStringToSvgString : string -> string
-    val fromConllStringToSvgFile : string -> string -> float * float
-    val fromConllFileToSvgFile :
-      ?debug:bool -> string -> string -> float * float
-    val fromConllFileToDep : string -> string -> unit
-    val fromConllStringToDepString : string -> string
-    val fromConllStringToDep : string -> string -> unit
-    val svg_to_png : string -> string -> unit
-    val fromXmlFileToPng : string -> string -> int -> float * float
-    val fromDepFileToPng : 'a -> string -> 'b * 'c
-    val fromXmlStringToPng :
-      ?scale:int -> string -> string -> int -> float * float
-    val fromDepStringToPng : string -> string -> float * float
-    val fromDepStringToPng_with_pos :
-      string -> string -> float * float * float option
-    val fromConllFileToPng : string -> string -> float * float
-    val fromConllStringToPng : string -> string -> float * float
-    val fromXmlFileToPdf : string -> string -> int -> float * float
-    val fromDepFileToPdf : 'a -> string -> 'b * 'c
-    val fromXmlStringToPdf :
-      ?scale:int -> string -> string -> int -> float * float
-    val fromDepStringToPdf : string -> string -> float * float
-    val fromConllFileToPdf : string -> string -> float * float
-    val fromConllStringToPdf : string -> string -> float * float
-
-
-
+  (** [highlight_shift ()] returns the leftmost position highlighted in the last dep struct built. *)
+  val highlight_shift: unit -> float option
 end

@@ -119,6 +119,11 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces ["#", "__SHARP__"] s
 
+  exception Dash
+  let contain_dash s =
+    try String.iter (function '-' -> raise Dash | _ -> ()) s; false
+    with Dash -> true
+
   (* ----------------------------------------------------------------------------- *)
   let from_conll_lines lines =
     let buff = Buffer.create 32 in
@@ -126,10 +131,12 @@ module Dep2pict = struct
 
     bprintf buff "[WORDS] {\n";
     List.iter
-      (fun (num,line) -> match Str.split (Str.regexp "\t") line with
+      (fun (line_num,line) -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
+        | [ num; _; _; _; _; _; _; _; _; _ ] when contain_dash num -> ()
         | [ num; phon; lem; cat; pos; morph; _; _; _; _ ] ->
           let fs = opt_map parse_feat (Str.split (Str.regexp "|") morph) in
+
 
           (* DS specific: is the word semantically void -> red *)
           let color =
@@ -141,22 +148,26 @@ module Dep2pict = struct
 
           let b = Buffer.create 32 in
 
-            (* add lemma (CONLL field 3) to the buffer *)
-            begin
-              match lem with
-              | "_" -> ()
-              | "\"" -> bprintf b "#\\\""
-              | _ -> bprintf b "#%s" (protect lem)
-            end;
+          (* add lemma (CONLL field 3) to the buffer *)
+          begin
+            match lem with
+            | "_" -> ()
+            | "\"" -> bprintf b "#\\\""
+            | _ -> bprintf b "#%s" (protect lem)
+          end;
 
-            (* add cat (CONLL field 4) to the buffer *)
-            bprintf b "#%s" (protect cat);
+          (* add cat (CONLL field 4) to the buffer *)
+          bprintf b "#%s" (protect cat);
 
-            (* add pos (CONLL field 5) to the buffer *)
-            bprintf b "#pos=%s" (protect pos);
+          (* add pos (CONLL field 5) to the buffer *)
+          begin
+            match pos with
+            | "_" -> ()
+            | _ -> bprintf b "#%s" (protect pos)
+          end;
 
-            (* add all other features (CONLL field 6) *)
-            List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs;
+          (* add all other features (CONLL field 6) *)
+          List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs;
 
           let subword = Buffer.contents b in
 
@@ -165,7 +176,7 @@ module Dep2pict = struct
             (if phon = "\"" then "\\\"" else phon)
             subword
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
-        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" num (List.length l)))
+        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" line_num (List.length l)))
 
       ) lines;
     bprintf buff "}\n";
@@ -174,6 +185,7 @@ module Dep2pict = struct
     List.iter
       (fun (num_line, line) -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
+        | [ num; _; _; _; _; _; _; _; _; _ ] when contain_dash num -> ()
         | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
           begin
             let gov_list = Str.split (Str.regexp "|") govs
@@ -2169,6 +2181,7 @@ module Dep2pict = struct
 
   type t = Dep2pict_types.graph
 
+  let highlight_shift () = !leftmost_highlight
 
   let from_dep ~dep =
     handle (fun () ->
