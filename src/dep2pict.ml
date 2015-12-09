@@ -113,6 +113,7 @@ module Dep2pict = struct
     match Str.split (Str.regexp "=") s with
       | ["_"] -> None
       | [f;v] -> Some (f,v)
+      | [f] -> Some (f,"_")
       | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
   (* ----------------------------------------------------------------------------- *)
@@ -133,6 +134,11 @@ module Dep2pict = struct
       (fun (line_num,line) -> match Str.split (Str.regexp "\t") line with
         | [] -> ()
         | [ num; _; _; _; _; _; _; _; _; _ ] when contain_dash num -> ()
+        | [ num; phon; pos; _; _] ->
+          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"}\n"
+            num
+            (if phon = "\"" then "\\\"" else phon)
+            pos
         | [ num; phon; lem; cat; pos; morph; _; _; _; _ ] ->
           let fs = opt_map parse_feat (Str.split (Str.regexp "|") morph) in
 
@@ -166,7 +172,11 @@ module Dep2pict = struct
           end;
 
           (* add all other features (CONLL field 6) *)
-          List.iter (fun (x,y) -> bprintf b "#%s=%s" x (protect y)) fs;
+          List.iter (
+            function 
+            | (x,"_") -> bprintf b "#%s" x
+            | (x,y) -> bprintf b "#%s=%s" x (protect y)
+          ) fs;
 
           let subword = Buffer.contents b in
 
@@ -199,6 +209,8 @@ module Dep2pict = struct
               with Invalid_argument "List.combine" -> 
                 raise (Conll_format (sprintf "[line %d] %d governors and %d labels. They must be equal" num_line (List.length gov_list) (List.length lab_list)))
           end
+        | [_; _; _; "0"; _] -> ()
+        | [num; _; _; gov; lab] -> bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec lab)
         | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" num_line (List.length l)))
       ) lines;
     bprintf buff "}\n";
@@ -231,6 +243,7 @@ module Dep2pict = struct
   let protected_sharp_split string =
     let protected_string =
       replaces [
+        ("##", "__SHARP__#");
         (":C:#", ":C:__SHARP__");
         (":B:#", ":B:__SHARP__");
       ] string in
