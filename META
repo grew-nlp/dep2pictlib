@@ -1,6 +1,5 @@
 name = "dep2pict"
 description = "Libcaml-dep2pict"
-version = "&VERSION&"
 requires = ""
 archive(byte) = "dep2pict.cma"
 archive(native) = "dep2pict.cmxa"

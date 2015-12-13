@@ -1,9 +1,20 @@
-opam-version: "1"
+opam-version: "1.2"
 maintainer: "Bruno.Guillaume@loria.fr"
+homepage: "htpp://dep2pict.loria.fr"
 build: [
-  ["./configure" "--prefix" prefix]
-  ["make" "all"]
-  ["make" "install"]
+  [make]
 ]
-depends: ["ANSITerminal" "libcaml-log" "cairo2" "menhir" "xml-light" "camomile"]
+install: [
+  [make install]
+]
+remove: [
+  [make uninstall]
+]
+depends: [
+  "ANSITerminal"
+  "libcaml-log"
+  "cairo2"
+  "menhir"
+  "camomile"
+]
 

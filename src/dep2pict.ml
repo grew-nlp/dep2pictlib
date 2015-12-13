@@ -9,7 +9,7 @@ open Dep2pict_types
 open Dep2pict_utils
 open Font_utilities
 
-at_exit (Font_utilities.remove_tmp_file)
+let _ = at_exit (Font_utilities.remove_tmp_file)
 
 module Dep2pict = struct
 
