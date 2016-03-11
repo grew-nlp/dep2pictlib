@@ -16,5 +16,5 @@ depends: [
   "cairo2"
   "menhir"
   "camomile"
+  "libcaml-conll"
 ]
-
