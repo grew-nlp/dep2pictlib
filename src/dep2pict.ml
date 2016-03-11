@@ -1,9 +1,8 @@
 open Printf
-open Log
 open Sys
-(**
-   Module principal de la librairie
-*)
+
+open Log
+open Conll
 
 open Dep2pict_types
 open Dep2pict_utils
@@ -39,7 +38,7 @@ module Dep2pict = struct
       | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
       | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
       | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
-      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
+      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Dep format parsing error")])
 
   (* the code to add in svg item to react "on mouse over" when svg is produced with debug option *)
   let omo () =
@@ -65,40 +64,16 @@ module Dep2pict = struct
     ]
     else []
 
-
   let replaces list text =
     List.fold_left
       (fun acc (regexp, replace) -> Str.global_replace (Str.regexp regexp) replace acc)
       text list
-
-  (* TODO: move somewhere else *)
-  let foldi_left f init l =
-    fst
-      (List.fold_left
-   (fun (acc,i) elt -> (f i acc elt, i+1))
-   (init,0) l
-      )
 
   let iteri fct =
     let rec loop i = function
       | [] -> ()
       | h::t -> (fct i h); (loop (i+1) t)
     in loop 0
-
-  let mapi fct =
-    let rec loop i = function
-      | [] -> []
-      | h::t -> (fct i h) :: (loop (i+1) t)
-    in loop 0
-
-  let rec opt_map fct = function
-    | [] -> []
-    | h::t -> 
-    match (fct h) with
-    | Some x -> x::(opt_map fct t)
-    | None -> opt_map fct t
-
-
 
   (* ----------------------------------------------------------------------------- *)
   let label_spec conll_label =
@@ -119,56 +94,41 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces ["#", "__SHARP__"] s
 
-  exception Dash
-  let contain_dash s =
-    try String.iter (function '-' -> raise Dash | _ -> ()) s; false
-    with Dash -> true
-
   (* ----------------------------------------------------------------------------- *)
-  let from_conll_lines lines =
+  let conll_to_dep ~conll =
     let buff = Buffer.create 32 in
     bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
 
     bprintf buff "[WORDS] {\n";
+
     List.iter
-      (fun (line_num,line) -> match Str.split (Str.regexp "\t") line with
-        | [] -> ()
-        | [ num; _; _; _; _; _; _; _; _; _ ] when contain_dash num -> ()
-        | [ num; phon; pos; _; _] ->
-          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"}\n"
-            num
-            (if phon = "\"" then "\\\"" else phon)
-            pos
-        | [ num; phon; lem; cat; pos; morph; _; _; _; _ ] ->
-          let fs = opt_map parse_feat (Str.split (Str.regexp "|") morph) in
-
-
+      (fun line ->
+        let color =
           (* DS specific: is the word semantically void -> red *)
-          let color =
-            try
-              if List.assoc "void" fs = "y"
-              then Some "red"
-              else None
-            with Not_found -> None in
+          try
+            if List.assoc "void" line.Conll.feats = "y"
+            then Some "red"
+            else None
+          with Not_found -> None in
 
           let b = Buffer.create 32 in
 
           (* add lemma (CONLL field 3) to the buffer *)
           begin
-            match lem with
+            match line.Conll.lemma with
             | "_" -> ()
             | "\"" -> bprintf b "#\\\""
-            | _ -> bprintf b "#%s" (protect lem)
+            | _ -> bprintf b "#%s" (protect line.Conll.lemma)
           end;
 
           (* add cat (CONLL field 4) to the buffer *)
-          bprintf b "#%s" (protect cat);
+          bprintf b "#%s" (protect line.Conll.upos);
 
           (* add pos (CONLL field 5) to the buffer *)
           begin
-            match pos with
+            match line.Conll.xpos with
             | "_" -> ()
-            | _ -> bprintf b "#%s" (protect pos)
+            | _ -> bprintf b "#%s" (protect line.Conll.xpos)
           end;
 
           (* add all other features (CONLL field 6) *)
@@ -176,51 +136,28 @@ module Dep2pict = struct
             function 
             | (x,"_") -> bprintf b "#%s" x
             | (x,y) -> bprintf b "#%s=%s" x (protect y)
-          ) fs;
+          ) line.Conll.feats;
 
-          let subword = Buffer.contents b in
-
-          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
-            num
-            (if phon = "\"" then "\\\"" else phon)
-            subword
+          bprintf buff "  N_%d { word=\"%s\"; subword=\"%s\"%s}\n"
+            line.Conll.id
+            (if line.Conll.form = "\"" then "\\\"" else line.Conll.form)
+            (Buffer.contents b)
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
-        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" line_num (List.length l)))
-
-      ) lines;
+      ) conll.Conll.lines;
     bprintf buff "}\n";
 
     bprintf buff "[EDGES] {\n";
     List.iter
-      (fun (num_line, line) -> match Str.split (Str.regexp "\t") line with
-        | [] -> ()
-        | [ num; _; _; _; _; _; _; _; _; _ ] when contain_dash num -> ()
-        | [ num; _; _; _; _; _; govs; dep_labs; gov_ref; _ ] ->
-          begin
-            let gov_list = Str.split (Str.regexp "|") govs
-            and lab_list = Str.split (Str.regexp "|") dep_labs in
-              try
-                let gov_labs = List.combine gov_list lab_list in
-                  List.iter
-                  (fun (gov, dep_lab) ->
-                    if gov <> "0"
-                    then bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec dep_lab)
-                  ) gov_labs;
-              with Invalid_argument "List.combine" -> 
-                raise (Conll_format (sprintf "[line %d] %d governors and %d labels. They must be equal" num_line (List.length gov_list) (List.length lab_list)))
-          end
-        | [_; _; _; "0"; _] -> ()
-        | [num; _; _; gov; lab] -> bprintf buff "  N_%s -> N_%s { %s }\n" gov num (label_spec lab)
-        | l -> raise (Conll_format (sprintf "[line %d] can't parse CONLL line: %d fields instead of 10" num_line (List.length l)))
-      ) lines;
+      (fun line ->
+        List.iter
+          (function
+            | (0,_) -> ()
+            | (gov, lab) -> bprintf buff "  N_%d -> N_%d { %s }\n" gov line.Conll.id (label_spec lab)
+          ) line.Conll.deps
+      ) conll.Conll.lines;
     bprintf buff "}\n";
 
     Buffer.contents buff
-
-  (* ----------------------------------------------------------------------------- *)
-  let from_conll_file input_file =
-    let lines = Dep2pict_utils.read_lines input_file in
-    from_conll_lines lines
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
@@ -425,16 +362,14 @@ module Dep2pict = struct
 
   (* ----------------------------------------------------------------------------- *)
   let proceed dep_string =
-    try
+    handle (fun () ->
       Dep2pict_global.reinit();
       first_level_top_to_add := 0.;
       let lexbuf =  Lexing.from_string dep_string in
       let graph = Deppars.main Deplex.main lexbuf in
       nodes_placement graph;
       graph
-    with
-      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
-      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Parsing error")])
+    )
 
   (* ----------------------------------------------------------------------------- *)
   let nodes_to_svg graph =
@@ -1897,7 +1832,10 @@ module Dep2pict = struct
     (Buffer.contents buff, (match !leftmost_highlight with None -> None | Some v -> Some (v *. scale)))
 
 
-  (* New interface... ongoing work *)
+
+  (* ----------------------------------------------------------------------------- *)
+  (* Exported types and functions *)
+  (* ----------------------------------------------------------------------------- *)
 
   type t = Dep2pict_types.graph
 
@@ -1915,22 +1853,15 @@ module Dep2pict = struct
       graph
     )
 
-  let load_dep ~filename = from_dep (Dep2pict_utils.readFile filename)
+  let load_dep ~filename = from_dep (Dep2pict_utils.read_file filename)
 
   let from_conll ~conll =
     handle (fun () ->
-      let lines = Str.split (Str.regexp "\n") conll in
-      let num_lines = mapi (fun i l -> (i+1,l)) lines in
-      let dep_string = from_conll_lines num_lines in
+      let dep_string = conll_to_dep conll in
       from_dep dep_string
     )
 
-  let load_conll ~filename =
-    handle (fun () ->
-      let lines = Dep2pict_utils.read_lines filename in
-      let dep = from_conll_lines lines in
-      from_dep dep
-    )
+  let load_conll ~filename = from_conll (Conll.load filename)
 
   let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
     shift := new_shift;
@@ -1951,12 +1882,5 @@ module Dep2pict = struct
     match Sys.command ("rsvg-convert -f png -o "^filename^" "^tmp_name) with
     | 0 -> ()
     | _ -> raise Rsvg_convert_unavailable
-
-  let conll_to_dep ~conll =
-    handle (fun () ->
-      let lines = Str.split (Str.regexp "\n") conll in
-      let num_lines = mapi (fun i l -> (i+1,l)) lines in
-      from_conll_lines num_lines
-    )
 
 end

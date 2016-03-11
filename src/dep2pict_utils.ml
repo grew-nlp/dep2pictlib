@@ -19,12 +19,11 @@ let transform_float strf =
  @param path le chemin d'accès au fichier à lire
  @return une chaine de caractères représentant le contenu du fichier lu
  *)
-let readFile path =
+let read_file path =
     let file = open_in path in
-    (* Récupère la taille du fichie pour fixer plus tard la taille de la sortie *)
-    let fileSize = in_channel_length file in
-    let output_string = String.create fileSize in
-    really_input file output_string 0 fileSize;
+    let file_size = in_channel_length file in
+    let output_string = Bytes.create file_size in
+    really_input file output_string 0 file_size;
     close_in file;
     output_string
 

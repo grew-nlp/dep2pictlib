@@ -1,5 +1,5 @@
 OCB_FLAGS = -use-ocamlfind -use-menhir -I src
-OCB = 		ocamlbuild $(OCB_FLAGS)
+OCB = ocamlbuild $(OCB_FLAGS)
 
 LIB_FILES = dep2pict.cma dep2pict.cmxa dep2pict.a dep2pict.cmi
 INSTALL_FILES = $(LIB_FILES:%=_build/src/%)
@@ -24,7 +24,7 @@ sanity:
 	ocamlfind query cairo2
 	ocamlfind query log 
 
-.PHONY:	all clean build sanity
+.PHONY: all clean build sanity
 
 clean:
 	$(OCB) -clean

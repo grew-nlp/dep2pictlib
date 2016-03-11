@@ -1,3 +1,5 @@
+open Conll
+
 module Dep2pict : sig
   val set_verbose : unit -> unit
   val load_special_chars : string -> unit
@@ -14,7 +16,7 @@ module Dep2pict : sig
   val from_dep : dep:string -> t
   val load_dep : filename:string -> t
 
-  val from_conll : conll:string -> t
+  val from_conll : conll:Conll.t -> t
   val load_conll : filename:string -> t
   val to_svg : t -> string
   val save_svg : filename:string -> t -> unit
@@ -23,7 +25,7 @@ module Dep2pict : sig
 
   val save_png : filename:string -> t -> unit
 
-  val conll_to_dep : conll:string -> string
+  val conll_to_dep : conll:Conll.t -> string
 
   (** [highlight_shift ()] returns the leftmost position highlighted in the last dep struct built. *)
   val highlight_shift: unit -> float option

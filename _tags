@@ -1,1 +1,1 @@
-true:	package(camomile, cairo2, log)
+true:	package(camomile, cairo2, log, conll)
