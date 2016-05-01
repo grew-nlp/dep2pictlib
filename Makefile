@@ -1,7 +1,7 @@
 OCB_FLAGS = -use-ocamlfind -use-menhir -I src
 OCB = ocamlbuild $(OCB_FLAGS)
 
-LIB_FILES = dep2pict.cma dep2pict.cmxa dep2pict.a dep2pict.cmi
+LIB_FILES = dep2pict.cma dep2pict.cmxa dep2pict.a dep2pict.cmi dep2pict.cmx
 INSTALL_FILES = $(LIB_FILES:%=_build/src/%)
 
 VERSION = `cat VERSION`
