@@ -79,7 +79,7 @@ module Dep2pict = struct
   let label_spec conll_label =
     match Str.bounded_split (Str.regexp ":") conll_label 2 with
       | ["S"; lab] -> sprintf "label=\"%s\"; color=red; forecolor=red" lab
-      | ["D"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
+      | ["D"; lab] | ["E"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
       | ["I"; lab] -> sprintf "label=\"%s\"; color=lightgrey; forecolor=lightgrey" lab
       | _ -> sprintf "label=\"%s\"" conll_label
 
@@ -109,7 +109,10 @@ module Dep2pict = struct
             if List.assoc "void" line.Conll.feats = "y"
             then Some "red"
             else None
-          with Not_found -> None in
+          with Not_found ->
+          match line.Conll.id with
+          | (_,Some _) -> Some "purple"
+          | _ -> None in
 
           let b = Buffer.create 32 in
 
@@ -133,13 +136,13 @@ module Dep2pict = struct
 
           (* add all other features (CONLL field 6) *)
           List.iter (
-            function 
+            function
             | (x,"_") -> bprintf b "#%s" x
             | (x,y) -> bprintf b "#%s=%s" x (protect y)
           ) line.Conll.feats;
 
-          bprintf buff "  N_%d { word=\"%s\"; subword=\"%s\"%s}\n"
-            line.Conll.id
+          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
+            (Conll.dot_of_id line.Conll.id)
             (if line.Conll.form = "\"" then "\\\"" else line.Conll.form)
             (Buffer.contents b)
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
@@ -151,8 +154,8 @@ module Dep2pict = struct
       (fun line ->
         List.iter
           (function
-            | (0,_) -> ()
-            | (gov, lab) -> bprintf buff "  N_%d -> N_%d { %s }\n" gov line.Conll.id (label_spec lab)
+            | ((0,_),_) -> ()
+            | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.dot_of_id gov) (Conll.dot_of_id line.Conll.id) (label_spec lab)
           ) line.Conll.deps
       ) conll.Conll.lines;
     bprintf buff "}\n";
