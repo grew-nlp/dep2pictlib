@@ -142,7 +142,7 @@ module Dep2pict = struct
           ) line.Conll.feats;
 
           bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
-            (Conll.dot_of_id line.Conll.id)
+            (Conll.Id.to_dot line.Conll.id)
             (if line.Conll.form = "\"" then "\\\"" else line.Conll.form)
             (Buffer.contents b)
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
@@ -155,7 +155,7 @@ module Dep2pict = struct
         List.iter
           (function
             | ((0,_),_) -> ()
-            | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.dot_of_id gov) (Conll.dot_of_id line.Conll.id) (label_spec lab)
+            | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.Id.to_dot gov) (Conll.Id.to_dot line.Conll.id) (label_spec lab)
           ) line.Conll.deps
       ) conll.Conll.lines;
     bprintf buff "}\n";
