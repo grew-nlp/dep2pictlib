@@ -1856,7 +1856,9 @@ module Dep2pict = struct
       graph
     )
 
-  let load_dep ~filename = from_dep (Dep2pict_utils.read_file filename)
+  let load_dep ~filename =
+    let bytes = (Dep2pict_utils.read_file filename) in
+    from_dep (Bytes.to_string bytes)
 
   let from_conll ~conll =
     handle (fun () ->
