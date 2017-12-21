@@ -6,7 +6,7 @@ INSTALL_FILES = $(LIB_FILES:%=_build/src/%)
 
 VERSION = `cat VERSION`
 
-build: sanity
+build:
 	$(OCB) $(LIB_FILES)
 
 install: build uninstall
@@ -18,13 +18,7 @@ uninstall:
 doc:
 	$(OCB) dep2pict.docdir/index.html
 
-sanity:
-	# check that packages can be found
-	ocamlfind query camomile
-	ocamlfind query cairo2
-	ocamlfind query log 
-
-.PHONY: all clean build sanity
+.PHONY: all clean build
 
 clean:
 	$(OCB) -clean
