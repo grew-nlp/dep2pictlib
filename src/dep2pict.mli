@@ -13,11 +13,14 @@ module Dep2pict : sig
 
   type t = Dep2pict_types.graph
 
-  val from_dep : dep:string -> t
-  val load_dep : filename:string -> t
+  val from_dep : ?rtl:bool -> dep:string -> t
+  val load_dep : ?rtl:bool -> filename:string -> t
 
-  val from_conll : conll:Conll.t -> t
-  val load_conll : filename:string -> t
+  val from_conll : ?rtl:bool -> conll:Conll.t -> t
+  val load_conll : ?rtl:bool -> filename:string -> t
+
+
+
   val to_svg : t -> string
   val save_svg : filename:string -> t -> unit
 

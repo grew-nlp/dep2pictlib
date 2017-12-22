@@ -1846,27 +1846,28 @@ module Dep2pict = struct
 
   let highlight_shift () = !shift
 
-  let from_dep ~dep =
+  let from_dep ?(rtl=false) ~dep =
     handle (fun () ->
       Dep2pict_global.reinit();
       first_level_top_to_add := 0.;
       let lexbuf = Lexing.from_string dep in
       let graph = Deppars.main Deplex.main lexbuf in
+      if rtl then graph_reverse graph;
       nodes_placement graph;
       graph
     )
 
-  let load_dep ~filename =
+  let load_dep ?(rtl=false) ~filename =
     let bytes = (Dep2pict_utils.read_file filename) in
-    from_dep (Bytes.to_string bytes)
+    from_dep ~rtl ~dep:(Bytes.to_string bytes)
 
-  let from_conll ~conll =
+  let from_conll ?(rtl=false) ~conll =
     handle (fun () ->
       let dep_string = conll_to_dep conll in
-      from_dep dep_string
+      from_dep ~rtl ~dep:dep_string
     )
 
-  let load_conll ~filename = from_conll (Conll.load filename)
+  let load_conll ?(rtl=false) ~filename = from_conll ~rtl ~conll:(Conll.load filename)
 
   let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
     shift := new_shift;
