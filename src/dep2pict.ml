@@ -138,6 +138,7 @@ module Dep2pict = struct
           List.iter (
             function
             | (x,"_") -> bprintf b "#%s" x
+            | (x,"\"") -> bprintf b "#%s=\\\"" x
             | (x,y) -> bprintf b "#%s=%s" x (protect y)
           ) line.Conll.feats;
 
