@@ -11,7 +11,7 @@ module Dep2pict : sig
   exception Conll_format of string
   exception Rsvg_convert_unavailable
 
-  type t = Dep2pict_types.graph
+  type t
 
   val from_dep : ?rtl:bool -> dep:string -> t
   val load_dep : ?rtl:bool -> filename:string -> t

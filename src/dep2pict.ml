@@ -92,7 +92,7 @@ module Dep2pict = struct
       | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
   (* ----------------------------------------------------------------------------- *)
-  let protect s = replaces ["#", "__SHARP__"] s
+  let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
 
   (* ----------------------------------------------------------------------------- *)
   let conll_to_dep ~conll =
@@ -120,7 +120,6 @@ module Dep2pict = struct
           begin
             match line.Conll.lemma with
             | "_" -> ()
-            | "\"" -> bprintf b "#\\\""
             | _ -> bprintf b "#%s" (protect line.Conll.lemma)
           end;
 
@@ -138,7 +137,6 @@ module Dep2pict = struct
           List.iter (
             function
             | (x,"_") -> bprintf b "#%s" x
-            | (x,"\"") -> bprintf b "#%s=\\\"" x
             | (x,y) -> bprintf b "#%s=%s" x (protect y)
           ) line.Conll.feats;
 
