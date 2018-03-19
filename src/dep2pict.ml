@@ -24,21 +24,26 @@ module Dep2pict = struct
     | Some old_value when new_value < old_value -> leftmost_highlight := Some new_value
     | _ -> ()
 
-  exception Parse_error of ((int*string) list)
-  exception Loop_in_dep of string
-  exception Unknown_index of string
-  exception Id_already_in_use_ of string
-  exception Conll_format of string
-  exception Rsvg_convert_unavailable
+  exception Error of Yojson.Basic.json
+
+  let error ?file ?line ?fct ?data msg =
+  let opt_list = [
+    Some ("message", `String msg);
+    (CCOpt.map (fun x -> ("file", `String x)) file);
+    (CCOpt.map (fun x -> ("line", `Int x)) line);
+    Some ("library", `String "libcaml_dep2pict");
+    (CCOpt.map (fun x -> ("function", `String x)) fct);
+    (CCOpt.map (fun x -> ("data", `String x)) data);
+  ] in
+  let json = `Assoc (CCList.filter_map (fun x->x) opt_list) in
+  raise (Error json)
+
 
   let handle fct =
     try fct () with
-      | Dep2pict_utils.Cant_parse msgs -> raise (Parse_error msgs)
-      | Dep2pict_utils.Cant_find_index index -> raise (Unknown_index index)
-      | Dep2pict_utils.Loop_in_dependencies msg -> raise (Loop_in_dep msg)
-      | Dep2pict_utils.Id_already_in_use id -> raise (Id_already_in_use_ id)
-      | Parsing.Parse_error -> raise (Parse_error [(!Dep2pict_global.line,"Unknown error dep2pict: Can't parse dep file")])
-      | Deppars.Error -> raise (Parse_error [(!Dep2pict_global.line,"Dep format parsing error")])
+      | Dep2pict_utils.Cant_find_index index -> error (sprintf "Unknown index '%s'" index)
+      | Dep2pict_utils.Loop_in_dependencies msg -> error (sprintf "Loop in dependencies '%s'" msg)
+      | Dep2pict_utils.Id_already_in_use id -> error (sprintf "Id already used '%s'" id)
 
   (* the code to add in svg item to react "on mouse over" when svg is produced with debug option *)
   let omo () =
@@ -82,14 +87,6 @@ module Dep2pict = struct
       | ["D"; lab] | ["E"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
       | ["I"; lab] -> sprintf "label=\"%s\"; color=lightgrey; forecolor=lightgrey" lab
       | _ -> sprintf "label=\"%s\"" conll_label
-
-  (* ----------------------------------------------------------------------------- *)
-  let parse_feat s =
-    match Str.split (Str.regexp "=") s with
-      | ["_"] -> None
-      | [f;v] -> Some (f,v)
-      | [f] -> Some (f,"_")
-      | _ -> raise (Conll_format (sprintf "can't parse feature '%s'" s))
 
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
@@ -1879,13 +1876,13 @@ module Dep2pict = struct
     save_svg ~filename:tmp_name graph;
     match Sys.command ("rsvg-convert -f pdf -o "^filename^" "^tmp_name) with
     | 0 -> ()
-    | _ -> raise Rsvg_convert_unavailable
+    | _ -> error "rsvg-convert command is not available"
 
   let save_png ~filename graph =
     let tmp_name = Filename.temp_file "tmp" "svg" in
     save_svg ~filename:tmp_name graph;
     match Sys.command ("rsvg-convert -f png -o "^filename^" "^tmp_name) with
     | 0 -> ()
-    | _ -> raise Rsvg_convert_unavailable
+    | _ -> error "rsvg-convert command is not available"
 
 end

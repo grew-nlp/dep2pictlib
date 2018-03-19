@@ -4,13 +4,7 @@ module Dep2pict : sig
   val set_verbose : unit -> unit
   val load_special_chars : string -> unit
 
-  exception Parse_error of (int * string) list
-  exception Loop_in_dep of string
-  exception Unknown_index of string
-  exception Id_already_in_use_ of string
-  exception Conll_format of string
-  exception Rsvg_convert_unavailable
-
+  exception Error of Yojson.Basic.json
   type t
 
   val from_dep : ?rtl:bool -> dep:string -> t
