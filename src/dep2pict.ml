@@ -91,6 +91,14 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
 
+  let color_of_label l =
+    match Str.split (Str.regexp "|") l with
+    | [one] when String.sub one 0 2 = "NE" -> "#1d7df2"
+    | [one] -> "#ff760b"
+    | [_;_type;_] when String.sub _type 0 2 = "NE" -> "#1d7df2"
+    | [_;_type;_] -> "#ff760b"
+    | _ -> "lightblue"
+
   (* ----------------------------------------------------------------------------- *)
   let conll_to_dep ~conll =
     let buff = Buffer.create 32 in
@@ -100,6 +108,18 @@ module Dep2pict = struct
 
     List.iter
       (fun line ->
+
+        (* add a new node for each MWE element, just before the first token *)
+        Conll_types.Int_map.iter
+          (fun mwe_id mwe_item ->
+            if mwe_item.Mwe.first = line.Conll.id
+            then
+              begin
+                let color = color_of_label mwe_item.Mwe.label in
+                bprintf buff "  MWE_%d { word=\"%s:C:%s\"}\n" mwe_id mwe_item.Mwe.label color
+              end
+          ) conll.Conll.mwes;
+
         let color =
           (* DS specific: is the word semantically void -> red *)
           try
@@ -143,6 +163,7 @@ module Dep2pict = struct
             (Buffer.contents b)
             (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
       ) conll.Conll.lines;
+
     bprintf buff "}\n";
 
     bprintf buff "[EDGES] {\n";
@@ -154,6 +175,17 @@ module Dep2pict = struct
             | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.Id.to_dot gov) (Conll.Id.to_dot line.Conll.id) (label_spec lab)
           ) line.Conll.deps
       ) conll.Conll.lines;
+
+      Conll_types.Int_map.iter
+        (fun mwe_id mwe_item ->
+          let color = color_of_label mwe_item.Mwe.label in
+          bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot mwe_item.Mwe.first) color;
+          Conll_types.Id_set.iter (
+              fun conll_id -> bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot conll_id) color;
+
+            ) mwe_item.Mwe.items
+        ) conll.Conll.mwes;
+
     bprintf buff "}\n";
 
     Buffer.contents buff
