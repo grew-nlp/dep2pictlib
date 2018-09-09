@@ -91,13 +91,9 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
 
-  let color_of_label l =
-    match Str.split (Str.regexp "|") l with
-    | [one] when String.sub one 0 2 = "NE" -> "#1d7df2"
-    | [one] -> "#ff760b"
-    | [_;_type;_] when String.sub _type 0 2 = "NE" -> "#1d7df2"
-    | [_;_type;_] -> "#ff760b"
-    | _ -> "lightblue"
+  let color_of_mwe mwe = match mwe.Mwe.kind with
+    | Mwe.Ne -> "#1d7df2"
+    | Mwe.Mwe -> "#ff760b"
 
   (* ----------------------------------------------------------------------------- *)
   let conll_to_dep ~conll =
@@ -115,8 +111,22 @@ module Dep2pict = struct
             if mwe_item.Mwe.first = line.Conll.id
             then
               begin
-                let color = color_of_label mwe_item.Mwe.label in
-                bprintf buff "  MWE_%d { word=\"%s:C:%s\"}\n" mwe_id mwe_item.Mwe.label color
+                let kind = match mwe_item.Mwe.kind with Mwe.Ne -> "NE" | Mwe.Mwe -> "MWE" in
+                let color = color_of_mwe mwe_item in
+                let subwords = CCList.filter_map (fun x -> x) [
+                  (match mwe_item.Mwe.label with None -> None | Some p -> Some (sprintf "label=%s:C:%s" p color));
+                  (match mwe_item.Mwe.mwepos with None -> None | Some p -> Some (sprintf "mwepos=%s:C:%s" p color));
+                  (match mwe_item.Mwe.criterion with None -> None | Some p -> Some (sprintf "criterion=%s:C:%s" p color));
+                ] in
+                match subwords with
+                | [] -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"}\n" mwe_id kind color
+                | l -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"; subword= \"%s\"}\n" mwe_id kind color (String.concat "#" l)
+                (* let subword = match (mwe_item.Mwe.pos, mwe_item.Mwe.criterion) with
+                | (None, None) -> ""
+                | (Some p, None) -> sprintf "; subword = \"pos=%s:C:%s\"" p color
+                | (None, Some c) -> sprintf "; subword = \"criterion=%s:C:%s\"" c color
+                | (Some p, Some c) -> sprintf "; subword = \"pos=%s:C:%s#criterion=%s:C:%s\"" p color c color in
+                bprintf buff "  MWE_%d { word=\"%s:C:%s\" %s}\n" mwe_id mwe_item.Mwe.label color subword *)
               end
           ) conll.Conll.mwes;
 
@@ -178,7 +188,7 @@ module Dep2pict = struct
 
       Conll_types.Int_map.iter
         (fun mwe_id mwe_item ->
-          let color = color_of_label mwe_item.Mwe.label in
+          let color = color_of_mwe mwe_item in
           bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot mwe_item.Mwe.first) color;
           Conll_types.Id_set.iter (
               fun conll_id -> bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot conll_id) color;
