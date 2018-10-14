@@ -14,7 +14,7 @@ depends: [
   "cppo"
   "ANSITerminal"
   "libcaml-log"
-  "cairo2" {<= "0.45"}
+  "cairo2" {<= "0.5"}
   "menhir"
   "camomile"
   "libcaml-conll"
