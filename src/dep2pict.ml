@@ -80,6 +80,22 @@ module Dep2pict = struct
       | h::t -> (fct i h); (loop (i+1) t)
     in loop 0
 
+  let get_base s =
+    match Str.split (Str.regexp ":[A-Z]:") s with
+      | [] -> Log.fcritical "illegal subword >>>%s<<<" s
+      | text::_ -> text
+
+  let get_att att s =
+    let rec loop = function
+      | (Str.Delim d) :: (Str.Text value) :: _ when d=att-> Some value
+      | x::t -> loop t
+      | _ -> None in
+    loop (Str.full_split (Str.regexp ":[A-Z]:") s)
+
+  let check_att att s =
+    try ignore (Str.search_forward (Str.regexp_string att) s 0); true
+    with Not_found -> false
+
   (* ----------------------------------------------------------------------------- *)
   let label_spec conll_label =
     match Str.bounded_split (Str.regexp ":") conll_label 2 with
@@ -87,6 +103,29 @@ module Dep2pict = struct
       | ["D"; lab] | ["E"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
       | ["I"; lab] -> sprintf "label=\"%s\"; color=lightgrey; forecolor=lightgrey" lab
       | _ -> sprintf "label=\"%s\"" conll_label
+
+  (* ----------------------------------------------------------------------------- *)
+  let label_spec conll_label =
+    let (prefix, label) = match Str.bounded_full_split (Str.regexp "[A-Z]:") conll_label 2 with
+      | [Str.Delim p; Str.Text l] -> (Some p, l)
+      | _ -> (None, conll_label) in
+    let color_string = match (get_att ":E:" label, prefix) with
+      | (Some c, _) -> sprintf "; color=%s" c
+      | (_, Some "S:") -> "; color=red"
+      | (_, Some "D:") | (_, Some "E:") -> "; color=blue"
+      | _ -> "" in
+    let forecolor_string = match (get_att ":C:" label, prefix) with
+      | (Some c, _) -> sprintf "; forecolor=%s" c
+      | (_, Some "S:") -> "; forecolor=red"
+      | (_, Some "D:") | (_, Some "E:") -> "; forecolor=blue"
+      | _ -> "" in
+    let bgcolor_string = match get_att ":B:" label with
+      | Some c -> sprintf "; bgcolor=%s" c
+      | None -> "" in
+    let bottom_string = match (check_att ":D:" label, prefix) with
+      | (true, _) | (false, Some "D:") | (false, Some "E:") -> "; bottom"
+      | _ -> "" in
+    sprintf "label=\"%s\"%s%s%s%s" (get_base label) color_string forecolor_string bgcolor_string bottom_string
 
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
@@ -98,7 +137,7 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let conll_to_dep ~conll =
     let buff = Buffer.create 32 in
-    bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\";}\n";
+    bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\"; background=transparent; }\n";
 
     bprintf buff "[WORDS] {\n";
 
@@ -121,12 +160,6 @@ module Dep2pict = struct
                 match subwords with
                 | [] -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"}\n" mwe_id kind color
                 | l -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"; subword= \"%s\"}\n" mwe_id kind color (String.concat "#" l)
-                (* let subword = match (mwe_item.Mwe.pos, mwe_item.Mwe.criterion) with
-                | (None, None) -> ""
-                | (Some p, None) -> sprintf "; subword = \"pos=%s:C:%s\"" p color
-                | (None, Some c) -> sprintf "; subword = \"criterion=%s:C:%s\"" c color
-                | (Some p, Some c) -> sprintf "; subword = \"pos=%s:C:%s#criterion=%s:C:%s\"" p color c color in
-                bprintf buff "  MWE_%d { word=\"%s:C:%s\" %s}\n" mwe_id mwe_item.Mwe.label color subword *)
               end
           ) conll.Conll.mwes;
 
@@ -203,21 +236,6 @@ module Dep2pict = struct
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
 
-  let get_word_text s =
-    match Str.split (Str.regexp ":[A-Z]:") s with
-      | [] -> Log.fcritical "illegal subword >>>%s<<<" s
-      | text::_ -> text
-
-  let get_word_att att s =
-    let rec loop = function
-      | (Str.Delim d) :: (Str.Text value) :: _ when d=att-> Some value
-      | x::t -> loop t
-      | _ -> None in
-    loop (Str.full_split (Str.regexp ":[A-Z]:") s)
-
-  let get_word_color = get_word_att ":C:"
-  let get_word_bgcolor = get_word_att ":B:"
-
   let protected_sharp_split string =
     let protected_string =
       replaces [
@@ -256,10 +274,10 @@ module Dep2pict = struct
             let max_width = ref (graph.hspace *. (float arity)) in
 
             let lines = protected_sharp_split (svg_escape word.text) in
-            let sublines = List.map get_word_text (protected_sharp_split (svg_escape word.subword)) in
+            let sublines = List.map get_base (protected_sharp_split (svg_escape word.subword)) in
             List.iter
               (fun s ->
-                let text = get_word_text s in
+                let text = get_base s in
                 let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size text ~bold:word.bold ~italic:word.italic in
                 max_width := max !max_width w;
               ) lines;
@@ -582,8 +600,8 @@ module Dep2pict = struct
       ) graph.nodes;
 
     let span_line position_x delta_y line =
-      let text = get_word_text line in
-      match get_word_color line with
+      let text = get_base line in
+      match get_att ":C:" line with
         | None -> bprintf buff "<tspan   x=\"%g\" dy=\"%g\">%s</tspan>\n" position_x delta_y text
         | Some color -> bprintf buff "<tspan   x=\"%g\" dy=\"%g\" fill=\"%s\">%s</tspan>\n" position_x delta_y color text in
 
@@ -598,10 +616,10 @@ module Dep2pict = struct
         (* draw background rectangles before text *)
         let _ = iteri
           (fun i line ->
-            match get_word_bgcolor line with
+            match get_att ":B:" line with
               | None -> ()
               | Some color ->
-                let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size (get_word_text line) in
+                let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size (get_base line) in
                 update_leftmost_highlight position_x;
                 bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
                   (position_x -. w /. 2. -. pad)
@@ -639,10 +657,10 @@ module Dep2pict = struct
             (* draw background rectangles before text *)
             let _ = iteri
               (fun i line ->
-                match get_word_bgcolor line with
+                match get_att ":B:" line with
                   | None -> ()
                   | Some color ->
-                    let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size (get_word_text line) in
+                    let (w,_,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size (get_base line) in
                     update_leftmost_highlight position_x;
                     bprintf buff "<rect x=\"%g\" y=\"%g\" width=\"%g\" height=\"%g\" style=\"fill:%s;fill-opacity:100;\" />\n"
                       (position_x -. w /. 2. -. pad)
