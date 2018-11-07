@@ -16,7 +16,7 @@ module Special_chars = struct
         let line = input_line in_ch in
         let ch = UTF8.look line 0 in
         res := ch :: !res
-      done  
+      done
     with End_of_file ->
     close_in in_ch;
     verb "[Special_chars.load] Loaded %d characters from file:%s\n%!" (List.length !res) filename;
@@ -32,7 +32,7 @@ module Font_utilities = struct
   close_out oc;
   ignore (Sys.command "chmod 777 /tmp/tmp.svg")
 
-  let surface = Cairo.SVG.create ~fname:"/tmp/tmp.svg" ~width:1000. ~height:1000.
+  let surface = Cairo.SVG.create "/tmp/tmp.svg" 1000. 1000.
   let t = Cairo.create surface
 
   let get_width ?(bold=false) ?(italic=false) fontname size (text : string) =
