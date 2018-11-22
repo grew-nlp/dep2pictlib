@@ -147,7 +147,7 @@ module Dep2pict = struct
         (* add a new node for each MWE element, just before the first token *)
         Conll_types.Int_map.iter
           (fun mwe_id mwe_item ->
-            if mwe_item.Mwe.first = line.Conll.id
+            if (fst mwe_item.Mwe.first) = line.Conll.id
             then
               begin
                 let kind = match mwe_item.Mwe.kind with Mwe.Ne -> "NE" | Mwe.Mwe -> "MWE" in
@@ -222,9 +222,13 @@ module Dep2pict = struct
       Conll_types.Int_map.iter
         (fun mwe_id mwe_item ->
           let color = color_of_mwe mwe_item in
-          bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot mwe_item.Mwe.first) color;
-          Conll_types.Id_set.iter (
-              fun conll_id -> bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot conll_id) color;
+          bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot (fst mwe_item.Mwe.first)) color;
+          match snd mwe_item.Mwe.first with
+          | None -> ()
+          | Some i -> bprintf buff "  MWE_%d -> N_%s { label=\"%d\"; forecolor=%s; color=%s; style=dot; bottom }\n" mwe_id (Conll.Id.to_dot (fst mwe_item.Mwe.first)) i color color;
+
+          Id_with_proj_set.iter (
+              fun (conll_id,_) -> bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot conll_id) color;
 
             ) mwe_item.Mwe.items
         ) conll.Conll.mwes;
