@@ -19,6 +19,7 @@ depends: [
   "camomile"
   "libcaml-conll"
 ]
+synopsis: "A library to draw linguistic dependencies (see dep2pict.loria.fr)"
 url {
   src: "http://opam.grew.fr/tgz/libcaml-dep2pict.##VERSION##.tgz"
 }
