@@ -24,7 +24,7 @@ module Dep2pict = struct
     | Some old_value when new_value < old_value -> leftmost_highlight := Some new_value
     | _ -> ()
 
-  exception Error of Yojson.Basic.json
+  exception Error of Yojson.Basic.t
 
   let error ?file ?line ?fct ?data msg =
   let opt_list = [

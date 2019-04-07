@@ -4,7 +4,7 @@ module Dep2pict : sig
   val set_verbose : unit -> unit
   val load_special_chars : string -> unit
 
-  exception Error of Yojson.Basic.json
+  exception Error of Yojson.Basic.t
   type t
 
   val from_dep : ?rtl:bool -> dep:string -> t
