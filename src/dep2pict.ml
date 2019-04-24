@@ -135,11 +135,14 @@ module Dep2pict = struct
     | Mwe.Mwe -> "#ff760b"
 
   (* ----------------------------------------------------------------------------- *)
-  let conll_to_dep ~conll =
+  let conll_to_dep ?(show_root=false) ~conll =
     let buff = Buffer.create 32 in
     bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\"; background=transparent; }\n";
 
     bprintf buff "[WORDS] {\n";
+
+    if show_root
+    then bprintf buff "  N_0 { word=\"_\" }\n";
 
     List.iter
       (fun line ->
@@ -214,7 +217,7 @@ module Dep2pict = struct
       (fun line ->
         List.iter
           (function
-            | ((0,_),_) -> ()
+            | ((0,_),_) when not show_root -> ()
             | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.Id.to_dot gov) (Conll.Id.to_dot line.Conll.id) (label_spec lab)
           ) line.Conll.deps
       ) conll.Conll.lines;
@@ -1923,13 +1926,14 @@ module Dep2pict = struct
     let bytes = (Dep2pict_utils.read_file filename) in
     from_dep ~rtl ~dep:(Bytes.to_string bytes)
 
-  let from_conll ?(rtl=false) ~conll =
+  let from_conll ?(show_root=false) ?(rtl=false) ~conll =
     handle (fun () ->
-      let dep_string = conll_to_dep conll in
+      let dep_string = conll_to_dep ~show_root ~conll in
       from_dep ~rtl ~dep:dep_string
     )
 
-  let load_conll ?(rtl=false) ~filename = from_conll ~rtl ~conll:(Conll.load filename)
+  let load_conll ?(show_root=false) ?(rtl=false) ~filename =
+    from_conll ~show_root ~rtl ~conll:(Conll.load filename)
 
   let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
     shift := new_shift;

@@ -10,8 +10,8 @@ module Dep2pict : sig
   val from_dep : ?rtl:bool -> dep:string -> t
   val load_dep : ?rtl:bool -> filename:string -> t
 
-  val from_conll : ?rtl:bool -> conll:Conll.t -> t
-  val load_conll : ?rtl:bool -> filename:string -> t
+  val from_conll : ?show_root:bool -> ?rtl:bool -> conll:Conll.t -> t
+  val load_conll : ?show_root:bool -> ?rtl:bool -> filename:string -> t
 
 
 
@@ -22,7 +22,7 @@ module Dep2pict : sig
 
   val save_png : filename:string -> t -> unit
 
-  val conll_to_dep : conll:Conll.t -> string
+  val conll_to_dep : ?show_root:bool -> conll:Conll.t -> string
 
   (** [highlight_shift ()] returns the leftmost position highlighted in the last dep struct built. *)
   val highlight_shift: unit -> float option
