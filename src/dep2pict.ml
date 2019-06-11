@@ -131,8 +131,8 @@ module Dep2pict = struct
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
 
   let color_of_mwe mwe = match mwe.Mwe.kind with
-    | Mwe.Ne -> "#1d7df2"
-    | Mwe.Mwe -> "#ff760b"
+    | Mwe.Mwe -> "#1d7df2"
+    | Mwe.Ne -> "#ff760b"
 
   (* ----------------------------------------------------------------------------- *)
   let conll_to_dep ?(show_root=false) ~conll =
