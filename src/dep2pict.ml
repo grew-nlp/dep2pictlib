@@ -2,7 +2,6 @@ open Printf
 open Sys
 
 open Log
-open Conll
 
 open Dep2pict_types
 open Dep2pict_utils
@@ -129,118 +128,6 @@ module Dep2pict = struct
 
   (* ----------------------------------------------------------------------------- *)
   let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
-
-  let color_of_mwe mwe = match mwe.Mwe.kind with
-    | Mwe.Mwe -> "#1d7df2"
-    | Mwe.Ne -> "#ff760b"
-
-  (* ----------------------------------------------------------------------------- *)
-  let conll_to_dep ?(show_root=false) ~conll =
-    let buff = Buffer.create 32 in
-    bprintf buff "[GRAPH] {scale=200; fontname=\"Arial\"; background=transparent; }\n";
-
-    bprintf buff "[WORDS] {\n";
-
-    if show_root
-    then bprintf buff "  N_0 { word=\"_\" }\n";
-
-    List.iter
-      (fun line ->
-
-        (* add a new node for each MWE element, just before the first token *)
-        Conll_types.Int_map.iter
-          (fun mwe_id mwe_item ->
-            if (fst mwe_item.Mwe.first) = line.Conll.id
-            then
-              begin
-                let kind = match mwe_item.Mwe.kind with Mwe.Ne -> "NE" | Mwe.Mwe -> "MWE" in
-                let color = color_of_mwe mwe_item in
-                let subwords = CCList.filter_map (fun x -> x) [
-                  (match mwe_item.Mwe.label with None -> None | Some p -> Some (sprintf "label=%s:C:%s" p color));
-                  (match mwe_item.Mwe.mwepos with None -> None | Some p -> Some (sprintf "mwepos=%s:C:%s" p color));
-                  (match mwe_item.Mwe.criterion with None -> None | Some p -> Some (sprintf "criterion=%s:C:%s" p color));
-                ] in
-                match subwords with
-                | [] -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"}\n" mwe_id kind color
-                | l -> bprintf buff "  MWE_%d { word=\"%s:C:%s\"; subword= \"%s\"}\n" mwe_id kind color (String.concat "#" l)
-              end
-          ) conll.Conll.mwes;
-
-        let color =
-          (* DS specific: is the word semantically void -> red *)
-          try
-            if List.assoc "void" line.Conll.feats = "y"
-            then Some "red"
-            else None
-          with Not_found ->
-          match line.Conll.id with
-          | (_,Some _) -> Some "purple"
-          | _ -> None in
-
-          let b = Buffer.create 32 in
-
-          (* add lemma (CONLL field 3) to the buffer *)
-          begin
-            match line.Conll.lemma with
-            | "_" -> ()
-            | _ -> bprintf b "#%s" (protect line.Conll.lemma)
-          end;
-
-          (* add cat (CONLL field 4) to the buffer *)
-          bprintf b "#%s" (protect line.Conll.upos);
-
-          (* add pos (CONLL field 5) to the buffer *)
-          begin
-            match line.Conll.xpos with
-            | "_" -> ()
-            | _ -> bprintf b "#%s" (protect line.Conll.xpos)
-          end;
-
-          (* add all other features (CONLL field 6) *)
-          List.iter (
-            function
-            | (x,"_") -> bprintf b "#%s" x
-            | (x,y) -> bprintf b "#%s=%s" x (protect y)
-          ) line.Conll.feats;
-
-          bprintf buff "  N_%s { word=\"%s\"; subword=\"%s\"%s}\n"
-            (Conll.Id.to_dot line.Conll.id)
-            (if line.Conll.form = "\"" then "\\\"" else line.Conll.form)
-            (Buffer.contents b)
-            (match color with Some c -> (sprintf "; forecolor=%s; subcolor=%s" c c) | None -> "")
-      ) conll.Conll.lines;
-
-    bprintf buff "}\n";
-
-    bprintf buff "[EDGES] {\n";
-    List.iter
-      (fun line ->
-        List.iter
-          (function
-            | ((0,_),_) when not show_root -> ()
-            | (gov, lab) -> bprintf buff "  N_%s -> N_%s { %s }\n" (Conll.Id.to_dot gov) (Conll.Id.to_dot line.Conll.id) (label_spec lab)
-          ) line.Conll.deps
-      ) conll.Conll.lines;
-
-      Conll_types.Int_map.iter
-        (fun mwe_id mwe_item ->
-          let color = color_of_mwe mwe_item in
-          bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot (fst mwe_item.Mwe.first)) color;
-          begin
-            match snd mwe_item.Mwe.first with
-            | None -> ()
-            | Some i -> bprintf buff "  MWE_%d -> N_%s { label=\"%d\"; forecolor=%s; color=%s; style=dot; bottom }\n" mwe_id (Conll.Id.to_dot (fst mwe_item.Mwe.first)) i color color
-          end;
-
-          Id_with_proj_set.iter (
-              fun (conll_id,_) -> bprintf buff "  MWE_%d -> N_%s { color=%s; bottom }\n" mwe_id (Conll.Id.to_dot conll_id) color;
-
-            ) mwe_item.Mwe.items
-        ) conll.Conll.mwes;
-
-    bprintf buff "}\n";
-
-    Buffer.contents buff
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
@@ -1925,15 +1812,6 @@ module Dep2pict = struct
   let load_dep ?(rtl=false) ~filename =
     let bytes = (Dep2pict_utils.read_file filename) in
     from_dep ~rtl ~dep:(Bytes.to_string bytes)
-
-  let from_conll ?(show_root=false) ?(rtl=false) ~conll =
-    handle (fun () ->
-      let dep_string = conll_to_dep ~show_root ~conll in
-      from_dep ~rtl ~dep:dep_string
-    )
-
-  let load_conll ?(show_root=false) ?(rtl=false) ~filename =
-    from_conll ~show_root ~rtl ~conll:(Conll.load filename)
 
   let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
     shift := new_shift;
