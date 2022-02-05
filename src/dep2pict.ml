@@ -28,11 +28,11 @@ module Dep2pict = struct
   let error ?file ?line ?fct ?data msg =
   let opt_list = [
     Some ("message", `String msg);
-    (CCOpt.map (fun x -> ("file", `String x)) file);
-    (CCOpt.map (fun x -> ("line", `Int x)) line);
+    (CCOption.map (fun x -> ("file", `String x)) file);
+    (CCOption.map (fun x -> ("line", `Int x)) line);
     Some ("library", `String "libcaml_dep2pict");
-    (CCOpt.map (fun x -> ("function", `String x)) fct);
-    (CCOpt.map (fun x -> ("data", `String x)) data);
+    (CCOption.map (fun x -> ("function", `String x)) fct);
+    (CCOption.map (fun x -> ("data", `String x)) data);
   ] in
   let json = `Assoc (CCList.filter_map (fun x->x) opt_list) in
   raise (Error json)
@@ -1798,7 +1798,7 @@ module Dep2pict = struct
 
   let highlight_shift () = !shift
 
-  let from_dep ?(rtl=false) ~dep =
+  let from_dep ?(rtl=false) dep =
     handle (fun () ->
       Dep2pict_global.reinit();
       first_level_top_to_add := 0.;
@@ -1809,9 +1809,9 @@ module Dep2pict = struct
       graph
     )
 
-  let load_dep ?(rtl=false) ~filename =
+  let load_dep ?(rtl=false) filename =
     let bytes = (Dep2pict_utils.read_file filename) in
-    from_dep ~rtl ~dep:(Bytes.to_string bytes)
+    from_dep ~rtl (Bytes.to_string bytes)
 
   let to_svg graph = let (svg,new_shift) = graph_to_svg graph in
     shift := new_shift;

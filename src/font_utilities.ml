@@ -32,7 +32,7 @@ module Font_utilities = struct
   close_out oc;
   ignore (Sys.command "chmod 777 /tmp/tmp.svg")
 
-  let surface = Cairo.SVG.create "/tmp/tmp.svg" 1000. 1000.
+  let surface = Cairo.SVG.create "/tmp/tmp.svg" ~w:1000. ~h:1000.
   let t = Cairo.create surface
 
   let get_width ?(bold=false) ?(italic=false) fontname size (text : string) =

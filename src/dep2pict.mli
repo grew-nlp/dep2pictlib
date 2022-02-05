@@ -5,8 +5,8 @@ module Dep2pict : sig
   exception Error of Yojson.Basic.t
   type t
 
-  val from_dep : ?rtl:bool -> dep:string -> t
-  val load_dep : ?rtl:bool -> filename:string -> t
+  val from_dep : ?rtl:bool -> string -> t
+  val load_dep : ?rtl:bool -> string -> t
 
   val to_svg : t -> string
   val save_svg : filename:string -> t -> unit
