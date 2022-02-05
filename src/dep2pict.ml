@@ -1,8 +1,6 @@
 open Printf
 open Sys
 
-open Log
-
 open Dep2pict_types
 open Dep2pict_utils
 open Font_utilities
@@ -81,7 +79,7 @@ module Dep2pict = struct
 
   let get_base s =
     match Str.split (Str.regexp ":[A-Z]:") s with
-      | [] -> Log.fcritical "illegal subword >>>%s<<<" s
+      | [] -> ANSITerminal.eprintf [ANSITerminal.red] "FAIL: illegal subword >>>%s<<<\n" s; exit 1
       | text::_ -> text
 
   let get_att att s =

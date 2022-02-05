@@ -1,2 +1,2 @@
-true:	package(camomile, cairo2, log, conll, yojson, containers)
+true:	package(camomile, cairo2, ANSITerminal, conll, yojson, containers)
 true: bin_annot
