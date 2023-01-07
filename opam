@@ -17,7 +17,6 @@ depends: [
   "cairo2"
   "menhir"
   "camomile"
-  "libcaml-conll"
 ]
 synopsis: "A library to draw linguistic dependencies (see dep2pict.loria.fr)"
 url {

@@ -1,3 +1,3 @@
 S src
 B _build/src
-PKG camomile cairo2 conll yojson containers ANSITerminal
+PKG camomile cairo2 yojson containers ANSITerminal
