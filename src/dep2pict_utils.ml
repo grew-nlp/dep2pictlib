@@ -1,6 +1,5 @@
 
 open Printf
-open Dep2pict_types
 
 let verbose = ref false
 let verb msg =

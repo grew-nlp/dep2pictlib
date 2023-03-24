@@ -1,7 +1,6 @@
 {
 (** Lexeur de fichier au format .dep *)
 open Deppars
-open Dep2pict_types
 open Dep2pict_global
 }
 

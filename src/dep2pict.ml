@@ -1,5 +1,4 @@
 open Printf
-open Sys
 
 open Dep2pict_types
 open Dep2pict_utils
@@ -85,47 +84,9 @@ module Dep2pict = struct
   let get_att att s =
     let rec loop = function
       | (Str.Delim d) :: (Str.Text value) :: _ when d=att-> Some value
-      | x::t -> loop t
+      | _::t -> loop t
       | _ -> None in
     loop (Str.full_split (Str.regexp ":[A-Z]:") s)
-
-  let check_att att s =
-    try ignore (Str.search_forward (Str.regexp_string att) s 0); true
-    with Not_found -> false
-
-  (* ----------------------------------------------------------------------------- *)
-  let label_spec conll_label =
-    match Str.bounded_split (Str.regexp ":") conll_label 2 with
-      | ["S"; lab] -> sprintf "label=\"%s\"; color=red; forecolor=red" lab
-      | ["D"; lab] | ["E"; lab] -> sprintf "label=\"%s\"; color=blue; forecolor=blue; bottom" lab
-      | ["I"; lab] -> sprintf "label=\"%s\"; color=lightgrey; forecolor=lightgrey" lab
-      | _ -> sprintf "label=\"%s\"" conll_label
-
-  (* ----------------------------------------------------------------------------- *)
-  let label_spec conll_label =
-    let (prefix, label) = match Str.bounded_full_split (Str.regexp "[A-Z]:") conll_label 2 with
-      | [Str.Delim p; Str.Text l] -> (Some p, l)
-      | _ -> (None, conll_label) in
-    let color_string = match (get_att ":E:" label, prefix) with
-      | (Some c, _) -> sprintf "; color=%s" c
-      | (_, Some "S:") -> "; color=red"
-      | (_, Some "D:") | (_, Some "E:") -> "; color=blue"
-      | _ -> "" in
-    let forecolor_string = match (get_att ":C:" label, prefix) with
-      | (Some c, _) -> sprintf "; forecolor=%s" c
-      | (_, Some "S:") -> "; forecolor=red"
-      | (_, Some "D:") | (_, Some "E:") -> "; forecolor=blue"
-      | _ -> "" in
-    let bgcolor_string = match get_att ":B:" label with
-      | Some c -> sprintf "; bgcolor=%s" c
-      | None -> "" in
-    let bottom_string = match (check_att ":D:" label, prefix) with
-      | (true, _) | (false, Some "D:") | (false, Some "E:") -> "; bottom"
-      | _ -> "" in
-    sprintf "label=\"%s\"%s%s%s%s" (get_base label) color_string forecolor_string bgcolor_string bottom_string
-
-  (* ----------------------------------------------------------------------------- *)
-  let protect s = replaces [("#", "__SHARP__"); ("\"", "\\\"")] s
 
   (* ----------------------------------------------------------------------------- *)
   let first_level_top_to_add = ref 0.
@@ -181,7 +142,7 @@ module Dep2pict = struct
                 (* printf "%s -> %f\n%!" s w; *)
                 max_width := max !max_width w;
               ) sublines;
-            let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
+            let (_,h,d) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text ~bold:word.bold ~italic:word.italic in
             (* let (w2,h2,d2) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in *)
             word.wwidth <- !max_width ;
             if List.length lines > 1
@@ -199,7 +160,7 @@ module Dep2pict = struct
             (* ); *)
             word.wx <- !x_orig;
             x_orig := !x_orig +. graph.word_spacing +. word.wwidth;
-          | Group g -> ()
+          | Group _ -> ()
       ) graph.nodes
 
   (* ----------------------------------------------------------------------------- *)
@@ -217,7 +178,7 @@ module Dep2pict = struct
           | Word word ->
             max_width := !max_width +. graph.word_spacing +. word.wwidth;
 
-            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
+            let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.word_size word.text in
             let splitted = protected_sharp_split (svg_escape word.text) in
             max_height := max !max_height (float_of_int (List.length splitted) *. (h+.2.));
             trans_y := max !trans_y h;
@@ -243,7 +204,7 @@ module Dep2pict = struct
             if g.gsubword <> "" && !first_subword2
             then (
               first_subword2 := false;
-              let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
+              let (_,h,d) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
               max_height2 := max !max_height2 (h +. d +. 5.);
             );
             if g.gsubword = ""
@@ -258,7 +219,7 @@ module Dep2pict = struct
     Edges.iter
       (fun e ->
         match e with
-          | Group_edge e -> ()
+          | Group_edge _ -> ()
           | Word_edge e ->
             if e.wetop
             then (
@@ -274,7 +235,7 @@ module Dep2pict = struct
 
     if !max_level > 0.
     then (
-      let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
+      let (_,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
       max_height := !max_height +. (!y_max) +. h +. d +. 2.;
       trans_y := !trans_y +. !y_max +. h +.d +. 2.;
     );
@@ -285,7 +246,7 @@ module Dep2pict = struct
     Edges.iter
       (fun e ->
         match e with
-          | Word_edge e -> ()
+          | Word_edge _ -> ()
           | Group_edge e ->
             let old = !max_level in
             max_level := max !max_level e.gelevel;
@@ -296,7 +257,7 @@ module Dep2pict = struct
       ) graph.edges;
     if !max_level >= 0.
     then (
-      let (w,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
+      let (_,h,d) = Font_utilities.get_text_dimension graph.fontname graph.edge_label_size !edge_label in
       let tmp = !max_height +. !y_max in
       max_height :=  tmp +. h +. d +. 10.;
     );
@@ -311,17 +272,6 @@ module Dep2pict = struct
       !max_width+.2.,
       !trans_y +. graph.margin_top,
       !trans_x
-    )
-
-  (* ----------------------------------------------------------------------------- *)
-  let proceed dep_string =
-    handle (fun () ->
-      Dep2pict_global.reinit();
-      first_level_top_to_add := 0.;
-      let lexbuf =  Lexing.from_string dep_string in
-      let graph = Deppars.main Deplex.main lexbuf in
-      nodes_placement graph;
-      graph
     )
 
   (* ----------------------------------------------------------------------------- *)
@@ -351,8 +301,8 @@ module Dep2pict = struct
                   )
               | _ -> failwith "Error"
             ) local_nodes;
-          let first_node = match Nodes.min_elt local_nodes with Word w -> w | Group g -> failwith "Error2" in
-          let last_node = match Nodes.max_elt local_nodes with Word w -> w | Group g -> failwith "Error3" in
+          let first_node = match Nodes.min_elt local_nodes with Word w -> w | Group _ -> failwith "Error2" in
+          let last_node = match Nodes.max_elt local_nodes with Word w -> w | Group _ -> failwith "Error3" in
           let (fst_pt_x,fst_pt_y) = (first_node.wx-.2.,first_node.wy+.2.+. !top+.5.) in
           let (snd_pt_x,snd_pt_y) = (first_node.wx-.2.,-1.*.(!max_height)-.2.+. !top+.5.) in
           let (thd_pt_x,thd_pt_y) = (last_node.wx+.last_node.wwidth+.5.,-1.*.(!max_height)-.2.+. !top+.5.) in
@@ -362,14 +312,14 @@ module Dep2pict = struct
           g.gwidth <- fth_pt_x -. fst_pt_x;
           if (g.gsubword<>"" || g.gsupword<>"")
           then (
-            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
+            let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subgroup_size g.gsubword in
             let splitted = protected_sharp_split (svg_escape g.gsubword) in
             let h99 = float_of_int (List.length splitted) *. (h+.2.) in
 
             let (hsup,x1,y1,x2,y2) =
               if (g.gsupword<>"" && graph.supgroup_size<>0)
               then (
-                let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
+                let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
                 let splitted = protected_sharp_split (svg_escape g.gsupword) in
                 let h = float_of_int (List.length splitted) *. (h+.2.) in
                 (h , fth_pt_x , snd_pt_y , fst_pt_x , snd_pt_y)
@@ -426,7 +376,7 @@ module Dep2pict = struct
             );
             if g.gsupword<>""
             then (
-              let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
+              let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.supgroup_size g.gsupword in
               (* BG: No identifier for supword text *)
               bprintf buff "<text x=\"%s\" y=\"%s\" style=\"fill:%s;font-size:%dpx;font-family:%s;text-anchor:middle;text-align:center\">\n%s</text>\n"
                 (transform_float (g.gx+.g.gwidth/.2.))
@@ -674,7 +624,7 @@ module Dep2pict = struct
             (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
         (* printf "from : %d; to : %d; level : %d<br/>%!" e.wefrom_node e.weto_node e.welevel;*)
 
-        | Group_edge e -> ()
+        | Group_edge _ -> ()
       ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
     let compare_edges a b = match a,b with
@@ -690,9 +640,9 @@ module Dep2pict = struct
             if (w1.weto_node != w2.weto_node)
             then (compare w1.weto_node w2.weto_node)
             else 1
-      | Word_edge w, Group_edge g -> 0
-      | Group_edge g, Word_edge w -> 0
-      | Group_edge g1, Group_edge g2 -> 0 in
+      | Word_edge _, Group_edge _ -> 0
+      | Group_edge _, Word_edge _ -> 0
+      | Group_edge _, Group_edge _ -> 0 in
 
     Edges.iter
       (fun e -> match e with
@@ -771,7 +721,7 @@ module Dep2pict = struct
               ) (to_re_evaluate ());
           );
         (* e.welabel <- sprintf "%f" e.welevel;*)
-        | Group_edge e -> ()
+        | Group_edge _ -> ()
       )
       (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
@@ -849,7 +799,7 @@ module Dep2pict = struct
               | _,_ -> ()
             end;
           );
-        | Group_edge e -> ()
+        | Group_edge _ -> ()
       )
       (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
 
@@ -952,7 +902,7 @@ module Dep2pict = struct
             (transform_float e.wex4) (transform_float e.wey4)
             (omo ())
             (title path_id)
-        | Group_edge e ->  ()
+        | Group_edge _ ->  ()
       ) (Edges.filter (fun e -> match e with Word_edge e -> e.wetop | _ -> false) graph.edges);
     Buffer.contents buff
 
@@ -1001,7 +951,7 @@ module Dep2pict = struct
     let first = ref true in
     Edges2.iter
       (function
-        | Word_edge e -> ()
+        | Word_edge _ -> ()
         | Group_edge e ->
           (* calcul du nombre d'arcs sur la gauche et la droite des noeuds *)
           let nodeA =
@@ -1230,7 +1180,7 @@ module Dep2pict = struct
             ) to_re_evaluate;
           );
         (* e.gelabel <- sprintf "%f" e.gelevel;*)
-        | Word_edge e -> ()
+        | Word_edge _ -> ()
       ) edges2;
 
     let edges3 = Dep2pict_types.tranform_edges_to_edges3 graph in
@@ -1319,7 +1269,7 @@ module Dep2pict = struct
         | Word word ->
           if (word.subword <> "")
           then (
-            let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
+            let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size word.subword in
             let splitted = protected_sharp_split (svg_escape word.subword) in
             if (List.length splitted > 1)
             then (min_height := max !min_height (word.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.10.))
@@ -1334,7 +1284,7 @@ module Dep2pict = struct
     (* decalage des arcs sur les noeuds + points *)
     Edges2.iter (
       fun e -> match e with
-        | Word_edge e -> ()
+        | Word_edge _ -> ()
         | Group_edge e ->
           let nodeA =
             try Dep2pict_types.get_word e.gefrom_node graph.nodes
@@ -1393,7 +1343,7 @@ module Dep2pict = struct
                 e.gey4 <-
                   if (w2.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = protected_sharp_split w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1407,7 +1357,7 @@ module Dep2pict = struct
                 e.gey1 <-
                   if (w1.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
                     let splitted = protected_sharp_split w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.1.)
@@ -1434,7 +1384,7 @@ module Dep2pict = struct
                 e.gey1 <-
                   if (w1.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
                     let splitted = protected_sharp_split w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1445,7 +1395,7 @@ module Dep2pict = struct
                 e.gey4 <-
                   if (w2.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = protected_sharp_split w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1498,7 +1448,7 @@ module Dep2pict = struct
                 e.gey4 <-
                   if (w2.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = protected_sharp_split w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1512,7 +1462,7 @@ module Dep2pict = struct
                 e.gey1 <-
                   if (w1.subword <> "")
                   then  (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
                     let splitted = protected_sharp_split w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.2.)
@@ -1539,7 +1489,7 @@ module Dep2pict = struct
                 e.gey1 <-
                   if (w1.subword <> "")
                   then  (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w1.subword in
                     let splitted = protected_sharp_split w1.subword in
                     if (List.length splitted > 1)
                     then (w1.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1550,7 +1500,7 @@ module Dep2pict = struct
                 e.gey4 <-
                   if (w2.subword <> "")
                   then (
-                    let (w,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
+                    let (_,h,_) = Font_utilities.get_text_dimension graph.fontname graph.subword_size w2.subword in
                     let splitted = protected_sharp_split w2.subword in
                     if (List.length splitted > 1)
                     then (w2.wy+.(float_of_int (List.length splitted))*.(h+.2.)+.3.)
@@ -1564,7 +1514,7 @@ module Dep2pict = struct
     (* recentrage des arcs sur les mots *)
     Edges2.iter (
       fun e -> match e with
-        | Word_edge e -> ()
+        | Word_edge _ -> ()
         | Group_edge e ->
           let nodeA =
             try Dep2pict_types.get_word e.gefrom_node graph.nodes
@@ -1764,12 +1714,11 @@ module Dep2pict = struct
     let edges2 = groups_edges_to_svg graph in
     let (height,width,trans_y,trans_x) = get_dimension graph in
     let scale = (float_of_int graph.scale) /. 100. in
-    let version = VERSION in
     let buff = Buffer.create 32 in
     bprintf buff "<?xml version=\"1.0\" standalone=\"no\"?>\n";
     bprintf buff "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\"\n";
     bprintf buff "\"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">\n";
-    bprintf buff "<!-- Created with dep2pict %s -->\n" version;
+    bprintf buff "<!-- Created with dep2pict -->\n";
     bprintf buff "<svg xmlns:svg=\"http://www.w3.org/2000/svg\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"%s\" height=\"%s\">\n"
       (transform_float(width*.scale)) (transform_float(height*.scale +. 2.));
 

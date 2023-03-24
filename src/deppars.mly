@@ -4,7 +4,6 @@
 
   open Dep2pict_types
   open Dep2pict_utils
-  open Dep2pict_global
 %}
 
 %token EQUAL

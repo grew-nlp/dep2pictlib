@@ -6,10 +6,6 @@ let index = ref 0
 
 let debug = ref false
 
-let reinit () = 
-	index := 0;
-	i := StringMap.empty
-	
 let is_for_words = ref true
 let line = ref 1
 

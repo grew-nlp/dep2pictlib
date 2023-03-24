@@ -1,0 +1,9 @@
+(menhir
+  (modules deppars)
+)
+(ocamllex deplex)
+(library
+ (public_name dep2pictlib)
+ (name dep2pictlib)
+ (libraries str unix containers yojson ANSITerminal camomile cairo2)
+)

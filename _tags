@@ -1,2 +1,0 @@
-true:	package(camomile, cairo2, ANSITerminal, yojson, containers)
-true: bin_annot

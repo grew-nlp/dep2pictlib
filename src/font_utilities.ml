@@ -1,5 +1,3 @@
-open Printf
-open CamomileLibraryDefault
 open CamomileLibrary
 
 open Dep2pict_utils
@@ -35,7 +33,7 @@ module Font_utilities = struct
   let surface = Cairo.SVG.create "/tmp/tmp.svg" ~w:1000. ~h:1000.
   let t = Cairo.create surface
 
-  let get_width ?(bold=false) ?(italic=false) fontname size (text : string) =
+  let get_width (text : string) =
     if text = ""
     then 0.
     else let ext = Cairo.text_extents t text in ext.Cairo.width
@@ -66,7 +64,7 @@ module Font_utilities = struct
     let size_uchar uchar =
       if Special_chars.check uchar
       then default_size
-      else get_width ~bold ~italic fontname font_size (UTF8.init 1 (fun _ -> uchar)) in
+      else get_width (UTF8.init 1 (fun _ -> uchar)) in
 
     let size = ref 0. in
     UTF8.iter (fun ch -> size := !size +. (size_uchar ch)) text;

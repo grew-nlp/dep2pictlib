@@ -138,8 +138,8 @@ module Edges = Set.Make (struct
   type t = edge
   let compare a b =
     match (a,b) with
-      | (Word_edge w, Group_edge g) -> -1
-      | (Group_edge g, Word_edge w) -> -1
+      | (Word_edge _, Group_edge _) -> -1
+      | (Group_edge _, Word_edge _) -> -1
       | (Word_edge w1, Word_edge w2) ->
 	let x = abs (w1.wefrom_node-w1.weto_node)
 	and y = abs (w2.wefrom_node-w2.weto_node) in

@@ -1,5 +1,0 @@
-name = "dep2pict"
-description = "Libcaml-dep2pict"
-requires = ""
-archive(byte) = "dep2pict.cma"
-archive(native) = "dep2pict.cmxa"
