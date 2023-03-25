@@ -26,7 +26,7 @@
   (containers ( >= "3.6" ))
   yojson
   ANSITerminal
-  (camomile ( >= "2.0" ))
+  (camomile ( < "2.0" ))
   cairo2
  )
  (tags (nlp))
