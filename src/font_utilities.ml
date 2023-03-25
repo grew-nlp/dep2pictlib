@@ -1,4 +1,4 @@
-open CamomileLibrary
+open Camomile
 
 open Dep2pict_utils
 

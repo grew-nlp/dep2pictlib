@@ -20,6 +20,15 @@
  (name dep2pictlib)
  (synopsis "Drawing dependency tree")
  (description "Drawing dependency tree")
- (depends ocaml dune containers yojson ANSITerminal camomile cairo2)
- (tags
-  (nlp)))
+ (depends
+  (ocaml ( >= "4.13.0" ))
+  dune
+  (containers ( >= "3.6" ))
+  yojson
+  ANSITerminal
+  (camomile ( >= "2.0" ))
+  cairo2
+ )
+ (tags (nlp))
+ (conflicts libcaml-dep2pict)
+)

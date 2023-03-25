@@ -7,15 +7,16 @@ maintainer: ["Bruno.Guillaume@inria.fr"]
 authors: ["Bruno Guillaume"]
 tags: ["nlp"]
 depends: [
-  "ocaml"
+  "ocaml" {>= "4.13.0"}
   "dune" {>= "3.5"}
-  "containers"
+  "containers" {>= "3.6"}
   "yojson"
   "ANSITerminal"
-  "camomile"
+  "camomile" {>= "2.0"}
   "cairo2"
   "odoc" {with-doc}
 ]
+conflicts: ["libcaml-dep2pict"]
 build: [
   ["dune" "subst"] {dev}
   [
