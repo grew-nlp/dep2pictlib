@@ -6,7 +6,7 @@ open Font_utilities
 
 let _ = at_exit (Font_utilities.remove_tmp_file)
 
-module Dep2pict = struct
+module Dep2pictlib = struct
 
   let set_verbose () = verbose := true
 

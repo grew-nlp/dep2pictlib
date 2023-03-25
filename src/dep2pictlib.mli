@@ -1,4 +1,4 @@
-module Dep2pict : sig
+module Dep2pictlib : sig
   val set_verbose : unit -> unit
   val load_special_chars : string -> unit
 
