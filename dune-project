@@ -2,15 +2,14 @@
 
 (name dep2pictlib)
 
-(version 2.38.0)
+(version 2.38.1)
 
 (using menhir 2.0)
 
 (generate_opam_files true)
 
 (source
- (uri https://gitlab.inria.fr/dep2pict/libcaml_dep2pict)
-)
+ (uri https://gitlab.inria.fr/dep2pict/libcaml_dep2pict))
 
 (authors "Bruno Guillaume")
 
@@ -21,14 +20,16 @@
  (synopsis "Drawing dependency tree")
  (description "Drawing dependency tree")
  (depends
-  (ocaml ( >= "4.13.0" ))
+  (ocaml
+   (>= "4.13.0"))
   dune
-  (containers ( >= "3.6" ))
+  menhir
+  (containers
+   (>= "3.6"))
   yojson
   ANSITerminal
-  (camomile ( < "2.0" ))
-  cairo2
- )
+  (camomile
+   (< "2.0"))
+  cairo2)
  (tags (nlp))
- (conflicts libcaml-dep2pict)
-)
+ (conflicts libcaml-dep2pict))
