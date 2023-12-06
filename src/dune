@@ -5,5 +5,5 @@
 (library
  (public_name dep2pictlib)
  (name dep2pictlib)
- (libraries str unix containers yojson ANSITerminal camomile cairo2)
+ (libraries str unix containers yojson ANSITerminal cairo2)
 )

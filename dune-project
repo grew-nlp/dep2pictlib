@@ -28,8 +28,6 @@
    (>= "3.6"))
   yojson
   ANSITerminal
-  (camomile
-   (< "2.0"))
   cairo2)
  (tags (nlp))
  (conflicts libcaml-dep2pict))

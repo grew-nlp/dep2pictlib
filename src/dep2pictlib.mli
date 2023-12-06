@@ -1,6 +1,5 @@
 module Dep2pictlib : sig
   val set_verbose : unit -> unit
-  val load_special_chars : string -> unit
 
   exception Error of Yojson.Basic.t
   type t
