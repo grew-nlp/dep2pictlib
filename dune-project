@@ -2,7 +2,7 @@
 
 (name dep2pictlib)
 
-(version 2.38.1)
+(version 2.39.0)
 
 (using menhir 2.0)
 
