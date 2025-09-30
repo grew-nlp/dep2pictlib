@@ -9,11 +9,13 @@
 (generate_opam_files true)
 
 (source
- (uri https://gitlab.inria.fr/dep2pict/libcaml_dep2pict))
+ (github grew-nlp/dep2pictlib))
 
 (authors "Bruno Guillaume")
 
 (maintainers "Bruno.Guillaume@inria.fr")
+
+(license CECILL-2.1)
 
 (package
  (name dep2pictlib)

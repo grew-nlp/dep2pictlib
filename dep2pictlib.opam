@@ -5,7 +5,10 @@ synopsis: "Drawing dependency tree"
 description: "Drawing dependency tree"
 maintainer: ["Bruno.Guillaume@inria.fr"]
 authors: ["Bruno Guillaume"]
+license: "CECILL-2.1"
 tags: ["nlp"]
+homepage: "https://github.com/grew-nlp/dep2pictlib"
+bug-reports: "https://github.com/grew-nlp/dep2pictlib/issues"
 depends: [
   "ocaml" {>= "4.13.0"}
   "dune" {>= "3.5"}
@@ -31,4 +34,4 @@ build: [
     "@doc" {with-doc}
   ]
 ]
-dev-repo: "https://gitlab.inria.fr/dep2pict/libcaml_dep2pict"
+dev-repo: "git+https://github.com/grew-nlp/dep2pictlib.git"
